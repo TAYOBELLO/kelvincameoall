@@ -24,18 +24,20 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <style>
     :root {
-      --bg-deep: #060e1e;
-      --bg-card: #0c1a33;
-      --bg-card-soft: #102242;
-      --border: rgba(255, 255, 255, 0.09);
-      --gold: #d4af37;
-      --gold-soft: rgba(212, 175, 55, 0.16);
-      --text-main: #f8fafc;
-      --text-muted: #94a3b8;
-      --green: #22c55e;
-      --blue: #38bdf8;
-      --orange: #f97316;
-      --red: #ef4444;
+      --bg-deep: #f1f5f9;
+      --bg-card: #ffffff;
+      --bg-card-soft: #f8fafc;
+      --border: #e2e8f0;
+      --gold: #b45309;
+      --gold-accent: #d4af37;
+      --gold-soft: rgba(212, 175, 55, 0.14);
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --navy: #09172e;
+      --green: #15803d;
+      --blue: #0284c7;
+      --orange: #ea580c;
+      --red: #dc2626;
       --radius: 14px;
     }
 
@@ -43,7 +45,7 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
     body {
       margin: 0;
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-      background: radial-gradient(circle at top right, #10244a 0%, var(--bg-deep) 55%);
+      background: var(--bg-deep);
       color: var(--text-main);
       min-height: 100vh;
     }
@@ -52,7 +54,7 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
     #metricsPinOverlay {
       position: fixed;
       inset: 0;
-      background: rgba(4, 9, 20, 0.96);
+      background: rgba(241, 245, 249, 0.94);
       backdrop-filter: blur(12px);
       display: flex;
       align-items: center;
@@ -63,18 +65,18 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
     .pin-box {
       width: 100%;
       max-width: 380px;
-      background: var(--bg-card);
-      border: 1px solid rgba(212, 175, 55, 0.35);
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
       border-radius: 20px;
       padding: 2rem 1.75rem;
       text-align: center;
-      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.65);
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.12);
     }
     .pin-box h2 {
       font-family: 'Outfit', sans-serif;
       margin: 0 0 0.4rem;
       font-size: 1.4rem;
-      color: #fff;
+      color: var(--navy);
     }
     .pin-box p {
       margin: 0 0 1.25rem;
@@ -91,13 +93,13 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
       width: 14px;
       height: 14px;
       border-radius: 50%;
-      border: 2px solid rgba(212, 175, 55, 0.45);
+      border: 2px solid #cbd5e1;
       transition: all 0.15s ease;
     }
     .pin-dot.filled {
-      background: var(--gold);
-      border-color: var(--gold);
-      box-shadow: 0 0 12px rgba(212, 175, 55, 0.5);
+      background: var(--navy);
+      border-color: var(--navy);
+      box-shadow: 0 0 10px rgba(9, 23, 46, 0.25);
     }
     .pin-pad {
       display: grid;
@@ -105,22 +107,23 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
       gap: 0.65rem;
     }
     .pin-key {
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid var(--border);
-      color: #fff;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      color: var(--navy);
       font-size: 1.15rem;
       font-weight: 700;
       padding: 0.9rem 0;
       border-radius: 12px;
       cursor: pointer;
-      transition: background 0.15s ease;
+      transition: all 0.15s ease;
     }
-    .pin-key:hover { background: rgba(212, 175, 55, 0.18); border-color: rgba(212, 175, 55, 0.4); }
+    .pin-key:hover { background: #fef3c7; border-color: #f59e0b; }
     .pin-err {
-      color: #fca5a5;
+      color: var(--red);
       font-size: 0.8rem;
       min-height: 1.2rem;
       margin-top: 0.75rem;
+      font-weight: 600;
     }
 
     /* LAYOUT */
@@ -149,20 +152,22 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
       width: 44px;
       height: 44px;
       border-radius: 12px;
-      background: linear-gradient(135deg, #d4af37, #b8891b);
-      color: #060e1e;
+      background: linear-gradient(135deg, #09172e, #1e3a8a);
+      color: #fde047;
       display: flex;
       align-items: center;
       justify-content: center;
       font-weight: 800;
       font-size: 1.25rem;
       flex-shrink: 0;
+      box-shadow: 0 6px 14px rgba(9, 23, 46, 0.18);
     }
     .brand-title h1 {
       font-family: 'Outfit', sans-serif;
       font-size: 1.45rem;
       margin: 0;
       line-height: 1.2;
+      color: var(--navy);
     }
     .brand-title span {
       font-size: 0.8rem;
@@ -176,9 +181,9 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
       gap: 0.5rem;
     }
     .period-btn {
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid var(--border);
-      color: var(--text-muted);
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      color: #475569;
       padding: 0.5rem 0.9rem;
       border-radius: 999px;
       font-size: 0.82rem;
@@ -186,23 +191,24 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
       cursor: pointer;
       transition: all 0.15s ease;
     }
+    .period-btn:hover { background: #f8fafc; border-color: #94a3b8; }
     .period-btn.active {
-      background: var(--gold);
-      color: #060e1e;
-      border-color: var(--gold);
+      background: var(--navy);
+      color: #ffffff;
+      border-color: var(--navy);
       font-weight: 700;
     }
     .nav-pill {
       text-decoration: none;
-      background: rgba(56, 189, 248, 0.12);
-      border: 1px solid rgba(56, 189, 248, 0.25);
-      color: #bae6fd;
+      background: #e0f2fe;
+      border: 1px solid #bae6fd;
+      color: #0369a1;
       padding: 0.5rem 0.85rem;
       border-radius: 999px;
       font-size: 0.8rem;
       font-weight: 600;
     }
-    .nav-pill:hover { background: rgba(56, 189, 248, 0.22); }
+    .nav-pill:hover { background: #bae6fd; }
 
     /* KPI GRID */
     .kpi-grid {
@@ -218,10 +224,11 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
       padding: 1.25rem;
       position: relative;
       overflow: hidden;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
     }
     .kpi-card.highlight {
-      border-color: rgba(212, 175, 55, 0.45);
-      background: linear-gradient(145deg, rgba(212, 175, 55, 0.12), var(--bg-card));
+      border-color: rgba(212, 175, 55, 0.7);
+      background: linear-gradient(145deg, #fffbeb 0%, #ffffff 70%);
     }
     .kpi-label {
       font-size: 0.75rem;
@@ -235,7 +242,7 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
       font-family: 'Outfit', sans-serif;
       font-size: 1.85rem;
       font-weight: 800;
-      color: #fff;
+      color: var(--navy);
       margin-bottom: 0.35rem;
     }
     .kpi-sub {
@@ -243,7 +250,7 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
       color: var(--text-muted);
       line-height: 1.45;
     }
-    .kpi-sub strong { color: #e2e8f0; }
+    .kpi-sub strong { color: #0f172a; }
 
     /* PANELS */
     .panels-grid {
@@ -257,6 +264,7 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
       border: 1px solid var(--border);
       border-radius: var(--radius);
       padding: 1.25rem;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
     }
     .panel-head {
       display: flex;
@@ -265,40 +273,43 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
       margin-bottom: 1rem;
       padding-bottom: 0.65rem;
       border-bottom: 1px solid var(--border);
+      gap: 0.5rem;
+      flex-wrap: wrap;
     }
     .panel-head h3 {
       margin: 0;
       font-family: 'Outfit', sans-serif;
       font-size: 1.05rem;
-      color: #fff;
+      color: var(--navy);
     }
     .tag {
       font-size: 0.72rem;
       font-weight: 700;
       padding: 0.2rem 0.55rem;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.07);
-      color: var(--text-muted);
+      background: #f1f5f9;
+      color: #475569;
     }
-    .tag.warn { background: rgba(239, 68, 68, 0.18); color: #fca5a5; }
-    .tag.ok { background: rgba(34, 197, 94, 0.18); color: #86efac; }
+    .tag.warn { background: #fee2e2; color: #b91c1c; }
+    .tag.ok { background: #dcfce7; color: #15803d; }
 
     .stat-list {
       display: flex;
       flex-direction: column;
-      gap: 0.65rem;
+      gap: 0.55rem;
     }
     .stat-row {
       display: flex;
       justify-content: space-between;
       align-items: center;
       font-size: 0.88rem;
-      padding: 0.45rem 0.65rem;
-      background: rgba(255, 255, 255, 0.025);
+      padding: 0.5rem 0.75rem;
+      background: #f8fafc;
+      border: 1px solid #f1f5f9;
       border-radius: 8px;
     }
-    .stat-row span { color: var(--text-muted); }
-    .stat-row strong { color: #fff; font-weight: 700; }
+    .stat-row span { color: #475569; }
+    .stat-row strong { color: var(--navy); font-weight: 700; }
 
     /* TABLES */
     .tables-grid {
@@ -317,7 +328,7 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
     }
     th, td {
       text-align: left;
-      padding: 0.6rem 0.5rem;
+      padding: 0.65rem 0.5rem;
       border-bottom: 1px solid var(--border);
     }
     th {
@@ -328,16 +339,16 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
     }
     .status-pill {
       display: inline-block;
-      padding: 0.15rem 0.5rem;
+      padding: 0.15rem 0.55rem;
       border-radius: 999px;
       font-size: 0.72rem;
       font-weight: 700;
       text-transform: capitalize;
     }
-    .st-checked_in { background: rgba(34, 197, 94, 0.18); color: #86efac; }
-    .st-reserved { background: rgba(249, 115, 22, 0.18); color: #fdba74; }
-    .st-checked_out { background: rgba(148, 163, 184, 0.18); color: #cbd5e1; }
-    .st-cancelled { background: rgba(239, 68, 68, 0.18); color: #fca5a5; }
+    .st-checked_in { background: #dcfce7; color: #15803d; }
+    .st-reserved { background: #ffedd5; color: #c2410c; }
+    .st-checked_out { background: #f1f5f9; color: #475569; }
+    .st-cancelled { background: #fee2e2; color: #b91c1c; }
   </style>
 </head>
 <body>
@@ -443,7 +454,7 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
           <div class="stat-row"><span>Reserved (Booked Ahead)</span><strong id="statResRooms">0</strong></div>
           <div class="stat-row"><span>Checked-Out (In Period)</span><strong id="statCheckedOut">0</strong></div>
           <div class="stat-row"><span>Total Room Billed</span><strong id="statHotelBilled">₦0</strong></div>
-          <div class="stat-row"><span>Outstanding Balance Due</span><strong id="statHotelBalance" style="color:#fdba74;">₦0</strong></div>
+          <div class="stat-row"><span>Outstanding Balance Due</span><strong id="statHotelBalance" style="color:#c2410c;">₦0</strong></div>
         </div>
       </div>
 
@@ -683,7 +694,7 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
             const lowEl = document.getElementById('lowStockList');
             if (lowCount > 0) {
               lowEl.innerHTML = d.bar.low_stock.map(p =>
-                `<div class="stat-row"><span>${esc(p.name)}</span><strong style="color:#fca5a5;">${p.current_stock} left</strong></div>`
+                `<div class="stat-row"><span>${esc(p.name)}</span><strong style="color:#dc2626;">${p.current_stock} left</strong></div>`
               ).join('');
             } else {
               lowEl.innerHTML = '<div class="stat-row"><span>All bar items stocked</span><strong style="color:var(--green);">OK</strong></div>';
@@ -697,7 +708,7 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
                   <td><strong>${esc(b.guest_name)}</strong><br><span style="color:var(--text-muted); font-size:0.73rem;">${esc(b.booking_ref)}</span></td>
                   <td>${esc(b.room_number)}<br><span style="color:var(--text-muted); font-size:0.73rem;">${esc(b.room_type)}</span></td>
                   <td><span class="status-pill st-${esc(b.booking_status)}">${esc(b.booking_status.replace('_',' '))}</span></td>
-                  <td><strong>${fmtMoney(b.total_amount)}</strong><br><span style="color:#86efac; font-size:0.73rem;">Paid: ${fmtMoney(b.amount_paid)}</span></td>
+                  <td><strong>${fmtMoney(b.total_amount)}</strong><br><span style="color:#15803d; font-size:0.73rem;">Paid: ${fmtMoney(b.amount_paid)}</span></td>
                 </tr>
               `).join('');
             } else {

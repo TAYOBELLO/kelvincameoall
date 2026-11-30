@@ -11,7 +11,7 @@ if (!defined('ABSPATH')) {
 }
 
 /**
- * AJAX: Verify Manager PIN for /metrics (Admin PIN: 1122 or WP Admin)
+ * AJAX: Verify Manager PIN for /metrics (Admin/Manager PIN: 1122, 5957 or WP Admin)
  */
 add_action('wp_ajax_kc_metrics_verify_pin', 'kc_metrics_ajax_verify_pin');
 add_action('wp_ajax_nopriv_kc_metrics_verify_pin', 'kc_metrics_ajax_verify_pin');
@@ -19,14 +19,14 @@ function kc_metrics_ajax_verify_pin() {
     $pin = isset($_POST['pin']) ? sanitize_text_field($_POST['pin']) : '';
     $stored_admin_pin = get_option('kc_hotel_admin_pin', '1122');
 
-    if ($pin === '1122' || $pin === $stored_admin_pin || (is_user_logged_in() && current_user_can('manage_options'))) {
+    if ($pin === '1122' || $pin === '5957' || $pin === $stored_admin_pin || (is_user_logged_in() && current_user_can('manage_options'))) {
         wp_send_json_success(array(
             'token'   => wp_create_nonce('kc_metrics_manager_session'),
             'message' => 'Manager Dashboard Unlocked',
         ));
     }
 
-    wp_send_json_error(array('message' => 'Invalid Manager PIN. Please enter Manager PIN (1122).'));
+    wp_send_json_error(array('message' => 'Invalid Manager PIN. Please try again.'));
 }
 
 /**
