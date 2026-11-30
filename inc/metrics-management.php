@@ -11,6 +11,71 @@ if (!defined('ABSPATH')) {
 }
 
 /**
+ * Serve PWA Manifest and Service Worker specifically scoped to /metrics/
+ */
+add_action('template_redirect', 'kc_metrics_pwa_endpoints');
+function kc_metrics_pwa_endpoints() {
+    if (isset($_GET['kc_metrics_manifest'])) {
+        header('Content-Type: application/manifest+json; charset=utf-8');
+        header('Cache-Control: no-cache');
+        $theme_uri = get_template_directory_uri();
+        echo wp_json_encode(array(
+            'id'               => '/metrics/',
+            'name'             => 'Kelvin Cameo Manager Metrics',
+            'short_name'       => 'KC Metrics',
+            'description'      => 'Executive Manager Metrics Dashboard for Kelvin Cameo Resort',
+            'start_url'        => '/metrics/',
+            'scope'            => '/metrics/',
+            'display'          => 'standalone',
+            'orientation'      => 'any',
+            'theme_color'      => '#09172e',
+            'background_color' => '#f1f5f9',
+            'icons'            => array(
+                array(
+                    'src'     => $theme_uri . '/assets/icons/metrics-192.png',
+                    'sizes'   => '192x192',
+                    'type'    => 'image/png',
+                    'purpose' => 'any maskable',
+                ),
+                array(
+                    'src'     => $theme_uri . '/assets/icons/metrics-512.png',
+                    'sizes'   => '512x512',
+                    'type'    => 'image/png',
+                    'purpose' => 'any maskable',
+                ),
+            ),
+        ), JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
+        exit;
+    }
+
+    if (isset($_GET['kc_metrics_sw'])) {
+        header('Content-Type: application/javascript; charset=utf-8');
+        header('Service-Worker-Allowed: /metrics/');
+        header('Cache-Control: no-cache, no-store, must-revalidate');
+        echo "const CACHE_NAME = 'kc-metrics-v1';\n";
+        echo "self.addEventListener('install', (e) => {\n";
+        echo "  self.skipWaiting();\n";
+        echo "});\n";
+        echo "self.addEventListener('activate', (e) => {\n";
+        echo "  e.waitUntil(self.clients.claim());\n";
+        echo "});\n";
+        echo "self.addEventListener('fetch', (e) => {\n";
+        echo "  if (e.request.method !== 'GET' || e.request.url.includes('admin-ajax.php')) return;\n";
+        echo "  e.respondWith(\n";
+        echo "    fetch(e.request).then((res) => {\n";
+        echo "      if (res && res.status === 200 && e.request.url.includes('/metrics')) {\n";
+        echo "        const clone = res.clone();\n";
+        echo "        caches.open(CACHE_NAME).then((c) => c.put(e.request, clone));\n";
+        echo "      }\n";
+        echo "      return res;\n";
+        echo "    }).catch(() => caches.match(e.request))\n";
+        echo "  );\n";
+        echo "});\n";
+        exit;
+    }
+}
+
+/**
  * AJAX: Verify Manager PIN for /metrics (Admin/Manager PIN: 1122, 5957 or WP Admin)
  */
 add_action('wp_ajax_kc_metrics_verify_pin', 'kc_metrics_ajax_verify_pin');

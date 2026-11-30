@@ -19,6 +19,13 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#09172e">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="KC Metrics">
+  <link rel="manifest" href="<?php echo esc_url(home_url('/metrics/?kc_metrics_manifest=1')); ?>">
+  <link rel="apple-touch-icon" href="<?php echo esc_url(get_template_directory_uri() . '/assets/icons/metrics-192.png'); ?>">
+  <link rel="icon" type="image/png" href="<?php echo esc_url(get_template_directory_uri() . '/assets/icons/metrics-192.png'); ?>">
   <title>Executive Metrics Dashboard | Kelvin Cameo Resort (RC 1513032)</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
@@ -401,6 +408,7 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
         <button type="button" class="period-btn" data-period="30d">This Month</button>
         <button type="button" class="period-btn" data-period="all">All Time</button>
         <button type="button" class="period-btn" id="btnRefreshMetrics" title="Refresh">↻ Refresh</button>
+        <button type="button" class="period-btn" id="btnInstallMetricsPwa" style="display:none; background:#fef3c7; border-color:#f59e0b; color:#92400e;">📲 Install App</button>
         <a href="<?php echo esc_url(home_url('/reception/')); ?>" class="nav-pill">Reception</a>
         <a href="<?php echo esc_url(home_url('/bar/')); ?>" class="nav-pill">Bar POS</a>
         <a href="<?php echo esc_url(home_url('/kitchen/')); ?>" class="nav-pill">Kitchen</a>
@@ -747,6 +755,27 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
         loadMetrics();
       } else {
         initPinPad();
+      }
+
+      // PWA Service Worker & Install Prompt for /metrics/
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('/metrics/?kc_metrics_sw=1', { scope: '/metrics/' }).catch(() => {});
+      }
+      let deferredPrompt = null;
+      const installBtn = document.getElementById('btnInstallMetricsPwa');
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredPrompt = e;
+        if (installBtn) installBtn.style.display = 'inline-block';
+      });
+      if (installBtn) {
+        installBtn.addEventListener('click', async () => {
+          if (!deferredPrompt) return;
+          deferredPrompt.prompt();
+          await deferredPrompt.userChoice;
+          deferredPrompt = null;
+          installBtn.style.display = 'none';
+        });
       }
     })();
   </script>
