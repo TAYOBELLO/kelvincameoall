@@ -385,6 +385,7 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
 
       <div class="controls">
         <button type="button" class="period-btn active" data-period="today">Today</button>
+        <button type="button" class="period-btn" data-period="yesterday">Yesterday</button>
         <button type="button" class="period-btn" data-period="7d">7 Days</button>
         <button type="button" class="period-btn" data-period="30d">This Month</button>
         <button type="button" class="period-btn" data-period="all">All Time</button>
@@ -446,21 +447,23 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
         </div>
       </div>
 
-      <!-- Bar Summary -->
+      <!-- Bar Summary (Previous Day) -->
       <div class="panel">
         <div class="panel-head">
-          <h3>🍾 Bar &amp; Drinks Breakdown</h3>
+          <h3>🍾 Bar Summary <span id="barPrevDateLabel" style="font-size:0.78rem; color:var(--gold); font-weight:600;">(Previous Day)</span></h3>
           <span class="tag ok" id="tagBarOrders">0 Orders</span>
         </div>
         <div class="stat-list" style="margin-bottom:1rem;">
+          <div class="stat-row"><span>Drinks Sold (Previous Day)</span><strong id="barPrevDrinks">0 Drinks</strong></div>
+          <div class="stat-row"><span>Bar Sales Total (Previous Day)</span><strong id="barPrevTotal" style="color:var(--gold);">₦0</strong></div>
           <div class="stat-row"><span>POS Card</span><strong id="barPos">₦0</strong></div>
           <div class="stat-row"><span>Cash</span><strong id="barCash">₦0</strong></div>
           <div class="stat-row"><span>Bank Transfer</span><strong id="barTransfer">₦0</strong></div>
           <div class="stat-row"><span>Charged to Room</span><strong id="barRoom">₦0</strong></div>
         </div>
-        <div style="font-size:0.75rem; text-transform:uppercase; color:var(--text-muted); font-weight:700; margin-bottom:0.5rem;">Top Selling Drinks</div>
+        <div style="font-size:0.75rem; text-transform:uppercase; color:var(--text-muted); font-weight:700; margin-bottom:0.5rem;">Top Selling Drinks (Previous Day)</div>
         <div class="stat-list" id="topDrinksList">
-          <div class="stat-row"><span>No drink sales in this period</span><strong>-</strong></div>
+          <div class="stat-row"><span>No drink sales yesterday</span><strong>-</strong></div>
         </div>
       </div>
 
@@ -641,23 +644,28 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
             pt.textContent = `${d.hotel.pending_transfers} Pending Transfers`;
             pt.className = d.hotel.pending_transfers > 0 ? 'tag warn' : 'tag ok';
 
-            // Bar KPIs
+            // Bar KPIs (Top card uses selected period; Bar Summary panel shows Previous Day)
             document.getElementById('kpiDrinksSold').textContent = `${d.bar.drinks_sold} Drinks`;
             document.getElementById('kpiBarOrders').textContent = d.bar.orders_count;
             document.getElementById('kpiBarRevenue').textContent = fmtMoney(d.bar.total_revenue);
-            document.getElementById('tagBarOrders').textContent = `${d.bar.orders_count} Orders`;
-            document.getElementById('barPos').textContent = fmtMoney(d.bar.pos_sales);
-            document.getElementById('barCash').textContent = fmtMoney(d.bar.cash_sales);
-            document.getElementById('barTransfer').textContent = fmtMoney(d.bar.transfer_sales);
-            document.getElementById('barRoom').textContent = fmtMoney(d.bar.room_sales);
+
+            const bp = d.bar_previous_day || d.bar;
+            document.getElementById('barPrevDateLabel').textContent = `(${bp.date_label || 'Previous Day'})`;
+            document.getElementById('tagBarOrders').textContent = `${bp.orders_count} Orders`;
+            document.getElementById('barPrevDrinks').textContent = `${bp.drinks_sold} Drinks`;
+            document.getElementById('barPrevTotal').textContent = fmtMoney(bp.total_revenue);
+            document.getElementById('barPos').textContent = fmtMoney(bp.pos_sales);
+            document.getElementById('barCash').textContent = fmtMoney(bp.cash_sales);
+            document.getElementById('barTransfer').textContent = fmtMoney(bp.transfer_sales);
+            document.getElementById('barRoom').textContent = fmtMoney(bp.room_sales);
 
             const topDrinksEl = document.getElementById('topDrinksList');
-            if (d.bar.top_drinks && d.bar.top_drinks.length) {
-              topDrinksEl.innerHTML = d.bar.top_drinks.map(item =>
+            if (bp.top_drinks && bp.top_drinks.length) {
+              topDrinksEl.innerHTML = bp.top_drinks.map(item =>
                 `<div class="stat-row"><span>${esc(item.name)}</span><strong>${item.qty} sold (${fmtMoney(item.amount)})</strong></div>`
               ).join('');
             } else {
-              topDrinksEl.innerHTML = '<div class="stat-row"><span>No drink sales in this period</span><strong>-</strong></div>';
+              topDrinksEl.innerHTML = '<div class="stat-row"><span>No drink sales recorded for previous day</span><strong>-</strong></div>';
             }
 
             // Kitchen & Low stock

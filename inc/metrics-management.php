@@ -38,7 +38,7 @@ function kc_metrics_table_exists($table_name) {
 }
 
 /**
- * Helper: Resolve date filter start datetime in WordPress local time
+ * Helper: Resolve date filter start/end datetimes in WordPress local time
  */
 function kc_metrics_get_date_range($period) {
     $today = current_time('Y-m-d');
@@ -47,26 +47,112 @@ function kc_metrics_get_date_range($period) {
             return array(
                 'label' => 'Today (' . date('M j, Y', strtotime($today)) . ')',
                 'start' => $today . ' 00:00:00',
+                'end'   => null,
+            );
+        case 'yesterday':
+            $yest = date('Y-m-d', strtotime('-1 day', strtotime($today)));
+            return array(
+                'label' => 'Yesterday (' . date('M j, Y', strtotime($yest)) . ')',
+                'start' => $yest . ' 00:00:00',
+                'end'   => $yest . ' 23:59:59',
             );
         case '7d':
             $start = date('Y-m-d', strtotime('-6 days', strtotime($today)));
             return array(
                 'label' => 'Last 7 Days',
                 'start' => $start . ' 00:00:00',
+                'end'   => null,
             );
         case '30d':
             $start = date('Y-m-01', strtotime($today));
             return array(
                 'label' => 'This Month (' . date('F Y', strtotime($today)) . ')',
                 'start' => $start . ' 00:00:00',
+                'end'   => null,
             );
         case 'all':
         default:
             return array(
                 'label' => 'All Time',
                 'start' => null,
+                'end'   => null,
             );
     }
+}
+
+/**
+ * Helper: Aggregate POS order summary (Bar or Kitchen) for an optional date range
+ */
+function kc_metrics_query_pos_summary($table_orders, $start, $end = null, $fallback_name = 'Item') {
+    global $wpdb;
+
+    $summary = array(
+        'orders_count'   => 0,
+        'items_sold'     => 0,
+        'total_revenue'  => 0.0,
+        'pos_sales'      => 0.0,
+        'cash_sales'     => 0.0,
+        'transfer_sales' => 0.0,
+        'room_sales'     => 0.0,
+        'top_items'      => array(),
+    );
+
+    if (!kc_metrics_table_exists($table_orders)) {
+        return $summary;
+    }
+
+    $where = "WHERE status != 'cancelled'";
+    if ($start && $end) {
+        $where .= $wpdb->prepare(' AND created_at >= %s AND created_at <= %s', $start, $end);
+    } elseif ($start) {
+        $where .= $wpdb->prepare(' AND created_at >= %s', $start);
+    }
+
+    $stats = $wpdb->get_row("
+        SELECT
+            COUNT(*) AS orders_count,
+            COALESCE(SUM(total_items), 0) AS items_sold,
+            COALESCE(SUM(total_amount), 0) AS total_revenue,
+            COALESCE(SUM(CASE WHEN payment_method = 'pos' THEN total_amount ELSE 0 END), 0) AS pos_sales,
+            COALESCE(SUM(CASE WHEN payment_method = 'cash' THEN total_amount ELSE 0 END), 0) AS cash_sales,
+            COALESCE(SUM(CASE WHEN payment_method = 'transfer' THEN total_amount ELSE 0 END), 0) AS transfer_sales,
+            COALESCE(SUM(CASE WHEN payment_method = 'room' THEN total_amount ELSE 0 END), 0) AS room_sales
+        FROM $table_orders
+        $where
+    ");
+
+    if ($stats) {
+        $summary['orders_count']   = (int) $stats->orders_count;
+        $summary['items_sold']     = (int) $stats->items_sold;
+        $summary['total_revenue']  = (float) $stats->total_revenue;
+        $summary['pos_sales']      = (float) $stats->pos_sales;
+        $summary['cash_sales']     = (float) $stats->cash_sales;
+        $summary['transfer_sales'] = (float) $stats->transfer_sales;
+        $summary['room_sales']     = (float) $stats->room_sales;
+    }
+
+    $rows = $wpdb->get_results("SELECT items_json FROM $table_orders $where");
+    $tally = array();
+    foreach ($rows as $row) {
+        $items = json_decode($row->items_json, true);
+        if (!is_array($items)) continue;
+        foreach ($items as $item) {
+            $name = isset($item['name']) ? $item['name'] : $fallback_name;
+            $qty  = isset($item['qty']) ? (int) $item['qty'] : 1;
+            $amt  = isset($item['subtotal']) ? (float) $item['subtotal'] : ((float) ($item['price'] ?? 0) * $qty);
+            if (!isset($tally[$name])) {
+                $tally[$name] = array('name' => $name, 'qty' => 0, 'amount' => 0.0);
+            }
+            $tally[$name]['qty']    += $qty;
+            $tally[$name]['amount'] += $amt;
+        }
+    }
+    usort($tally, function ($a, $b) {
+        return $b['qty'] <=> $a['qty'];
+    });
+    $summary['top_items'] = array_slice($tally, 0, 5);
+
+    return $summary;
 }
 
 /**
@@ -86,6 +172,7 @@ function kc_metrics_ajax_get_summary() {
     $period = isset($_REQUEST['period']) ? sanitize_text_field($_REQUEST['period']) : 'today';
     $range  = kc_metrics_get_date_range($period);
     $start  = $range['start'];
+    $end    = $range['end'];
 
     // ------------------------------------------------------------------
     // 1. HOTEL / RECEPTION METRICS
@@ -126,7 +213,12 @@ function kc_metrics_ajax_get_summary() {
     }
 
     if (kc_metrics_table_exists($t_bookings)) {
-        $where_hotel = $start ? $wpdb->prepare('WHERE created_at >= %s', $start) : '';
+        $where_hotel = '';
+        if ($start && $end) {
+            $where_hotel = $wpdb->prepare('WHERE created_at >= %s AND created_at <= %s', $start, $end);
+        } elseif ($start) {
+            $where_hotel = $wpdb->prepare('WHERE created_at >= %s', $start);
+        }
         $b_stats = $wpdb->get_row("
             SELECT
                 COUNT(*) AS bookings_count,
@@ -161,73 +253,26 @@ function kc_metrics_ajax_get_summary() {
     }
 
     // ------------------------------------------------------------------
-    // 2. BAR & DRINKS METRICS
+    // 2. BAR & DRINKS METRICS (Selected Period + Previous Day Summary)
     // ------------------------------------------------------------------
     $t_bar_orders   = $wpdb->prefix . 'kc_bar_orders';
     $t_bar_products = $wpdb->prefix . 'kc_bar_products';
 
+    $bar_summary = kc_metrics_query_pos_summary($t_bar_orders, $start, $end, 'Drink');
     $bar = array(
-        'orders_count'   => 0,
-        'drinks_sold'    => 0,
-        'total_revenue'  => 0.0,
-        'pos_sales'      => 0.0,
-        'cash_sales'     => 0.0,
-        'transfer_sales' => 0.0,
-        'room_sales'     => 0.0,
+        'orders_count'   => $bar_summary['orders_count'],
+        'drinks_sold'    => $bar_summary['items_sold'],
+        'total_revenue'  => $bar_summary['total_revenue'],
+        'pos_sales'      => $bar_summary['pos_sales'],
+        'cash_sales'     => $bar_summary['cash_sales'],
+        'transfer_sales' => $bar_summary['transfer_sales'],
+        'room_sales'     => $bar_summary['room_sales'],
+        'top_drinks'     => $bar_summary['top_items'],
         'low_stock'      => array(),
-        'top_drinks'     => array(),
         'recent_orders'  => array(),
     );
 
     if (kc_metrics_table_exists($t_bar_orders)) {
-        $where_bar = $start
-            ? $wpdb->prepare("WHERE status != 'cancelled' AND created_at >= %s", $start)
-            : "WHERE status != 'cancelled'";
-
-        $bar_stats = $wpdb->get_row("
-            SELECT
-                COUNT(*) AS orders_count,
-                COALESCE(SUM(total_items), 0) AS drinks_sold,
-                COALESCE(SUM(total_amount), 0) AS total_revenue,
-                COALESCE(SUM(CASE WHEN payment_method = 'pos' THEN total_amount ELSE 0 END), 0) AS pos_sales,
-                COALESCE(SUM(CASE WHEN payment_method = 'cash' THEN total_amount ELSE 0 END), 0) AS cash_sales,
-                COALESCE(SUM(CASE WHEN payment_method = 'transfer' THEN total_amount ELSE 0 END), 0) AS transfer_sales,
-                COALESCE(SUM(CASE WHEN payment_method = 'room' THEN total_amount ELSE 0 END), 0) AS room_sales
-            FROM $t_bar_orders
-            $where_bar
-        ");
-        if ($bar_stats) {
-            $bar['orders_count']   = (int) $bar_stats->orders_count;
-            $bar['drinks_sold']    = (int) $bar_stats->drinks_sold;
-            $bar['total_revenue']  = (float) $bar_stats->total_revenue;
-            $bar['pos_sales']      = (float) $bar_stats->pos_sales;
-            $bar['cash_sales']     = (float) $bar_stats->cash_sales;
-            $bar['transfer_sales'] = (float) $bar_stats->transfer_sales;
-            $bar['room_sales']     = (float) $bar_stats->room_sales;
-        }
-
-        // Aggregate top drinks sold in period from items_json
-        $order_rows = $wpdb->get_results("SELECT items_json FROM $t_bar_orders $where_bar");
-        $drink_tally = array();
-        foreach ($order_rows as $row) {
-            $items = json_decode($row->items_json, true);
-            if (!is_array($items)) continue;
-            foreach ($items as $item) {
-                $name = isset($item['name']) ? $item['name'] : 'Drink';
-                $qty  = isset($item['qty']) ? (int) $item['qty'] : 1;
-                $amt  = isset($item['subtotal']) ? (float) $item['subtotal'] : ((float) ($item['price'] ?? 0) * $qty);
-                if (!isset($drink_tally[$name])) {
-                    $drink_tally[$name] = array('name' => $name, 'qty' => 0, 'amount' => 0.0);
-                }
-                $drink_tally[$name]['qty']    += $qty;
-                $drink_tally[$name]['amount'] += $amt;
-            }
-        }
-        usort($drink_tally, function ($a, $b) {
-            return $b['qty'] <=> $a['qty'];
-        });
-        $bar['top_drinks'] = array_slice($drink_tally, 0, 5);
-
         $bar['recent_orders'] = $wpdb->get_results("
             SELECT receipt_no, total_items, total_amount, payment_method, staff_name, customer_name, created_at
             FROM $t_bar_orders
@@ -247,79 +292,46 @@ function kc_metrics_ajax_get_summary() {
         ");
     }
 
+    $yest_range = kc_metrics_get_date_range('yesterday');
+    $bar_prev_summary = kc_metrics_query_pos_summary($t_bar_orders, $yest_range['start'], $yest_range['end'], 'Drink');
+    $bar_previous_day = array(
+        'date_label'     => $yest_range['label'],
+        'orders_count'   => $bar_prev_summary['orders_count'],
+        'drinks_sold'    => $bar_prev_summary['items_sold'],
+        'total_revenue'  => $bar_prev_summary['total_revenue'],
+        'pos_sales'      => $bar_prev_summary['pos_sales'],
+        'cash_sales'     => $bar_prev_summary['cash_sales'],
+        'transfer_sales' => $bar_prev_summary['transfer_sales'],
+        'room_sales'     => $bar_prev_summary['room_sales'],
+        'top_drinks'     => $bar_prev_summary['top_items'],
+    );
+
     // ------------------------------------------------------------------
     // 3. KITCHEN & RESTAURANT METRICS
     // ------------------------------------------------------------------
     $t_kitchen_orders = $wpdb->prefix . 'kc_kitchen_orders';
+    $kitchen_summary = kc_metrics_query_pos_summary($t_kitchen_orders, $start, $end, 'Dish');
     $kitchen = array(
-        'orders_count'   => 0,
-        'items_sold'     => 0,
-        'total_revenue'  => 0.0,
-        'pos_sales'      => 0.0,
-        'cash_sales'     => 0.0,
-        'transfer_sales' => 0.0,
-        'room_sales'     => 0.0,
-        'top_dishes'     => array(),
+        'orders_count'   => $kitchen_summary['orders_count'],
+        'items_sold'     => $kitchen_summary['items_sold'],
+        'total_revenue'  => $kitchen_summary['total_revenue'],
+        'pos_sales'      => $kitchen_summary['pos_sales'],
+        'cash_sales'     => $kitchen_summary['cash_sales'],
+        'transfer_sales' => $kitchen_summary['transfer_sales'],
+        'room_sales'     => $kitchen_summary['room_sales'],
+        'top_dishes'     => $kitchen_summary['top_items'],
     );
-
-    if (kc_metrics_table_exists($t_kitchen_orders)) {
-        $where_k = $start
-            ? $wpdb->prepare("WHERE status != 'cancelled' AND created_at >= %s", $start)
-            : "WHERE status != 'cancelled'";
-
-        $k_stats = $wpdb->get_row("
-            SELECT
-                COUNT(*) AS orders_count,
-                COALESCE(SUM(total_items), 0) AS items_sold,
-                COALESCE(SUM(total_amount), 0) AS total_revenue,
-                COALESCE(SUM(CASE WHEN payment_method = 'pos' THEN total_amount ELSE 0 END), 0) AS pos_sales,
-                COALESCE(SUM(CASE WHEN payment_method = 'cash' THEN total_amount ELSE 0 END), 0) AS cash_sales,
-                COALESCE(SUM(CASE WHEN payment_method = 'transfer' THEN total_amount ELSE 0 END), 0) AS transfer_sales,
-                COALESCE(SUM(CASE WHEN payment_method = 'room' THEN total_amount ELSE 0 END), 0) AS room_sales
-            FROM $t_kitchen_orders
-            $where_k
-        ");
-        if ($k_stats) {
-            $kitchen['orders_count']   = (int) $k_stats->orders_count;
-            $kitchen['items_sold']     = (int) $k_stats->items_sold;
-            $kitchen['total_revenue']  = (float) $k_stats->total_revenue;
-            $kitchen['pos_sales']      = (float) $k_stats->pos_sales;
-            $kitchen['cash_sales']     = (float) $k_stats->cash_sales;
-            $kitchen['transfer_sales'] = (float) $k_stats->transfer_sales;
-            $kitchen['room_sales']     = (float) $k_stats->room_sales;
-        }
-
-        $k_rows = $wpdb->get_results("SELECT items_json FROM $t_kitchen_orders $where_k");
-        $dish_tally = array();
-        foreach ($k_rows as $row) {
-            $items = json_decode($row->items_json, true);
-            if (!is_array($items)) continue;
-            foreach ($items as $item) {
-                $name = isset($item['name']) ? $item['name'] : 'Dish';
-                $qty  = isset($item['qty']) ? (int) $item['qty'] : 1;
-                $amt  = isset($item['subtotal']) ? (float) $item['subtotal'] : ((float) ($item['price'] ?? 0) * $qty);
-                if (!isset($dish_tally[$name])) {
-                    $dish_tally[$name] = array('name' => $name, 'qty' => 0, 'amount' => 0.0);
-                }
-                $dish_tally[$name]['qty']    += $qty;
-                $dish_tally[$name]['amount'] += $amt;
-            }
-        }
-        usort($dish_tally, function ($a, $b) {
-            return $b['qty'] <=> $a['qty'];
-        });
-        $kitchen['top_dishes'] = array_slice($dish_tally, 0, 5);
-    }
 
     $grand_revenue = $hotel['total_collected'] + $bar['total_revenue'] + $kitchen['total_revenue'];
 
     wp_send_json_success(array(
-        'period'        => $period,
-        'period_label'  => $range['label'],
-        'generated_at'  => current_time('M j, Y g:i A'),
-        'grand_revenue' => $grand_revenue,
-        'hotel'         => $hotel,
-        'bar'           => $bar,
-        'kitchen'       => $kitchen,
+        'period'           => $period,
+        'period_label'     => $range['label'],
+        'generated_at'     => current_time('M j, Y g:i A'),
+        'grand_revenue'    => $grand_revenue,
+        'hotel'            => $hotel,
+        'bar'              => $bar,
+        'bar_previous_day' => $bar_previous_day,
+        'kitchen'          => $kitchen,
     ));
 }
