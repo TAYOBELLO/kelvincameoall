@@ -1443,6 +1443,13 @@ if ( file_exists( get_stylesheet_directory() . '/inc/kitchen-management.php' ) )
 }
 
 /**
+ * Kelvin Cameo Executive Manager Metrics Engine
+ */
+if ( file_exists( get_stylesheet_directory() . '/inc/metrics-management.php' ) ) {
+    require_once get_stylesheet_directory() . '/inc/metrics-management.php';
+}
+
+/**
  * Kelvin Cameo High-Ranking SEO Posts Seeder Engine
  */
 if ( file_exists( get_stylesheet_directory() . '/inc/seo-posts-seeder.php' ) ) {
@@ -1476,6 +1483,10 @@ function kc_ensure_core_pages_exist() {
         'kitchen'      => array(
             'title'    => 'Kitchen POS & Food Inventory System',
             'template' => 'page-kitchen.php',
+        ),
+        'metrics'      => array(
+            'title'    => 'Executive Manager Metrics Dashboard',
+            'template' => 'page-metrics.php',
         ),
     );
 
