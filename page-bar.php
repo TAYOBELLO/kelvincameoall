@@ -5,7 +5,7 @@
  *
  * Kelvin Cameo Resort Hotel & Lounge - Bar Management & POS System
  * Official RC: 1513032
- * Access Levels: Admin PIN (1122) | Staff PIN (1613)
+ * Access Levels: Admin PIN (1122) | Staff PIN (1613, 5957)
  *
  * @package Kelvin_Cameo
  */

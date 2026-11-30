@@ -564,7 +564,7 @@ function kc_hotel_verify_admin_session() {
     return false;
 }
 
-// Verify Security PIN (Admin: 1122 | Staff: 1613)
+// Verify Security PIN (Admin: 1122 | Staff: 1613, 5957)
 add_action('wp_ajax_kc_hotel_verify_pin', 'kc_hotel_ajax_verify_pin');
 add_action('wp_ajax_nopriv_kc_hotel_verify_pin', 'kc_hotel_ajax_verify_pin');
 function kc_hotel_ajax_verify_pin() {
@@ -581,7 +581,7 @@ function kc_hotel_ajax_verify_pin() {
             'admin_token' => $admin_token,
             'message' => 'Admin authorized (Full Master Access - PIN 1122)'
         ]);
-    } elseif ($pin === '1613' || $pin === $stored_staff_pin || is_user_logged_in()) {
+    } elseif ($pin === '1613' || $pin === '5957' || $pin === $stored_staff_pin || is_user_logged_in()) {
         $token = wp_create_nonce('kc_hotel_reception_session');
         wp_send_json_success([
             'role' => 'staff',
@@ -589,7 +589,7 @@ function kc_hotel_ajax_verify_pin() {
             'message' => 'Staff PIN accepted'
         ]);
     } else {
-        wp_send_json_error(['message' => 'Invalid Security PIN. Please enter Staff PIN (1613) or Admin PIN (1122).']);
+        wp_send_json_error(['message' => 'Invalid Security PIN. Please enter Staff PIN (1613 / 5957) or Admin PIN (1122).']);
     }
 }
 

@@ -322,7 +322,7 @@ function kc_bar_verify_admin_session() {
 }
 
 /**
- * AJAX: Verify PIN (Admin: 1122 | Staff: 1613)
+ * AJAX: Verify PIN (Admin: 1122 | Staff: 1613, 5957)
  */
 add_action('wp_ajax_kc_bar_verify_pin', 'kc_bar_ajax_verify_pin');
 add_action('wp_ajax_nopriv_kc_bar_verify_pin', 'kc_bar_ajax_verify_pin');
@@ -338,7 +338,7 @@ function kc_bar_ajax_verify_pin() {
             'role'    => 'admin',
             'token'   => $token,
         ));
-    } elseif ($pin === $staff_pin || $pin === '1613') {
+    } elseif ($pin === $staff_pin || $pin === '1613' || $pin === '5957') {
         $token = wp_create_nonce('kc_bar_staff_session');
         wp_send_json_success(array(
             'message' => 'Staff Access Granted (Sales & Restock Mode)',
