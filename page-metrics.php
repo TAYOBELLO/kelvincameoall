@@ -356,6 +356,261 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
     .st-reserved { background: #ffedd5; color: #c2410c; }
     .st-checked_out { background: #f1f5f9; color: #475569; }
     .st-cancelled { background: #fee2e2; color: #b91c1c; }
+
+    /* MONTHLY PRINTABLE REPORT */
+    .report-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 0.9rem 1.15rem;
+      margin-bottom: 1.25rem;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+    }
+    .report-toolbar-group {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.55rem;
+    }
+    .report-input {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      color: var(--navy);
+      padding: 0.45rem 0.75rem;
+      border-radius: 10px;
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+    .btn-print {
+      background: linear-gradient(135deg, #09172e, #1e3a8a);
+      color: #fde047;
+      border: none;
+      padding: 0.55rem 1.15rem;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      box-shadow: 0 4px 12px rgba(9, 23, 46, 0.2);
+    }
+    .btn-print:hover { opacity: 0.94; }
+
+    .report-paper {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 16px;
+      padding: 2rem 2.25rem;
+      box-shadow: 0 12px 35px rgba(15, 23, 42, 0.06);
+    }
+    .report-letterhead {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 1rem;
+      padding-bottom: 1.25rem;
+      border-bottom: 2px solid var(--navy);
+      margin-bottom: 1.5rem;
+    }
+    .lh-brand {
+      display: flex;
+      align-items: center;
+      gap: 0.9rem;
+    }
+    .lh-logo {
+      width: 54px;
+      height: 54px;
+      border-radius: 12px;
+      object-fit: cover;
+      border: 2px solid var(--gold-accent);
+    }
+    .lh-brand h2 {
+      margin: 0;
+      font-family: 'Outfit', sans-serif;
+      font-size: 1.35rem;
+      color: var(--navy);
+      letter-spacing: -0.01em;
+    }
+    .lh-brand p {
+      margin: 0.2rem 0 0;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+    .lh-meta {
+      text-align: right;
+    }
+    .lh-meta .lh-title {
+      font-family: 'Outfit', sans-serif;
+      font-size: 1.1rem;
+      font-weight: 800;
+      color: var(--gold);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .lh-meta .lh-period {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--navy);
+      margin-top: 0.15rem;
+    }
+    .lh-meta .lh-date {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-top: 0.2rem;
+    }
+
+    .report-summary-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 0.85rem;
+      margin-bottom: 1.75rem;
+    }
+    .rs-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 0.9rem 1rem;
+    }
+    .rs-box.gold {
+      background: linear-gradient(145deg, #fffbeb, #ffffff);
+      border-color: rgba(212, 175, 55, 0.75);
+    }
+    .rs-label {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+    .rs-val {
+      font-family: 'Outfit', sans-serif;
+      font-size: 1.45rem;
+      font-weight: 800;
+      color: var(--navy);
+      margin-top: 0.25rem;
+    }
+    .rs-sub {
+      font-size: 0.74rem;
+      color: #475569;
+      margin-top: 0.2rem;
+    }
+
+    .report-section {
+      margin-top: 1.75rem;
+      padding-top: 1.25rem;
+      border-top: 1px solid #e2e8f0;
+      break-inside: avoid;
+    }
+    .report-section-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 0.9rem;
+    }
+    .report-section-title h3 {
+      margin: 0;
+      font-family: 'Outfit', sans-serif;
+      font-size: 1.12rem;
+      color: var(--navy);
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+    .report-two-col {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1rem;
+    }
+    .report-subcard {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 0.95rem 1rem;
+    }
+    .report-subcard h4 {
+      margin: 0 0 0.65rem;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #475569;
+    }
+    .report-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.8rem;
+      margin-top: 0.5rem;
+    }
+    .report-table th {
+      background: #f1f5f9;
+      color: #334155;
+      padding: 0.55rem 0.6rem;
+      border-bottom: 2px solid #cbd5e1;
+      font-weight: 700;
+    }
+    .report-table td {
+      padding: 0.5rem 0.6rem;
+      border-bottom: 1px solid #e2e8f0;
+      color: #0f172a;
+    }
+    .report-table tr:nth-child(even) td { background: #fafafa; }
+
+    .signoff-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1.5rem;
+      margin-top: 2.25rem;
+      padding-top: 1.5rem;
+      border-top: 2px dashed #cbd5e1;
+      break-inside: avoid;
+    }
+    .signoff-box {
+      font-size: 0.78rem;
+      color: #475569;
+    }
+    .signoff-line {
+      border-bottom: 1px solid #64748b;
+      height: 32px;
+      margin-bottom: 0.35rem;
+    }
+    .signoff-box strong {
+      display: block;
+      color: var(--navy);
+      font-size: 0.82rem;
+    }
+
+    @media (max-width: 640px) {
+      .report-paper { padding: 1.15rem; }
+      .lh-meta { text-align: left; }
+      .signoff-grid { grid-template-columns: 1fr; gap: 1rem; }
+    }
+
+    @page {
+      size: A4;
+      margin: 10mm;
+    }
+    @media print {
+      body { background: #ffffff !important; }
+      .wrap { max-width: 100%; padding: 0; }
+      .no-print, #metricsPinOverlay, .topbar { display: none !important; }
+      .report-paper {
+        border: none !important;
+        box-shadow: none !important;
+        padding: 0 !important;
+      }
+      .report-section, .rs-box, .report-subcard {
+        break-inside: avoid;
+      }
+    }
   </style>
 </head>
 <body>
@@ -407,6 +662,7 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
         <button type="button" class="period-btn" data-period="7d">7 Days</button>
         <button type="button" class="period-btn" data-period="30d">This Month</button>
         <button type="button" class="period-btn" data-period="all">All Time</button>
+        <button type="button" class="period-btn" id="btnMonthlyReportView" style="background:#fef3c7; border-color:#d4af37; color:#92400e;">📄 Monthly Reports</button>
         <button type="button" class="period-btn" id="btnRefreshMetrics" title="Refresh">↻ Refresh</button>
         <button type="button" class="period-btn" id="btnInstallMetricsPwa" style="display:none; background:#fef3c7; border-color:#f59e0b; color:#92400e;">📲 Install App</button>
         <a href="<?php echo esc_url(home_url('/reception/')); ?>" class="nav-pill">Reception</a>
@@ -415,6 +671,7 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
       </div>
     </header>
 
+    <div id="liveOverviewView">
     <!-- TOP 4 KPI CARDS -->
     <section class="kpi-grid">
       <div class="kpi-card highlight">
@@ -549,6 +806,220 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
         </div>
       </div>
     </section>
+    </div><!-- /#liveOverviewView -->
+
+    <!-- PRINTABLE MONTHLY REPORTS VIEW -->
+    <div id="monthlyReportView" style="display:none;">
+      <div class="report-toolbar no-print">
+        <div class="report-toolbar-group">
+          <button type="button" class="period-btn" id="btnBackToLive">← Live Overview</button>
+          <label for="reportMonthInput" style="font-size:0.8rem; font-weight:700; color:#475569;">Month:</label>
+          <input type="month" id="reportMonthInput" class="report-input" value="<?php echo esc_attr(current_time('Y-m')); ?>">
+          <label for="reportScopeSelect" style="font-size:0.8rem; font-weight:700; color:#475569;">Scope:</label>
+          <select id="reportScopeSelect" class="report-input">
+            <option value="all">Full Executive Report (All)</option>
+            <option value="reception">Reception Monthly Report Only</option>
+            <option value="bar">Bar Monthly Report Only</option>
+          </select>
+        </div>
+        <div class="report-toolbar-group">
+          <button type="button" class="period-btn" id="btnReloadMonthly">↻ Update Report</button>
+          <button type="button" class="btn-print" id="btnPrintMonthly">🖨️ Print / Save PDF</button>
+        </div>
+      </div>
+
+      <div class="report-paper" id="printableReportPaper">
+        <!-- Official Resort Letterhead -->
+        <div class="report-letterhead">
+          <div class="lh-brand">
+            <img src="<?php echo esc_url(get_template_directory_uri() . '/assets/icons/metrics-192.png'); ?>" alt="Kelvin Cameo Emblem" class="lh-logo">
+            <div>
+              <h2>KELVIN CAMEO RESORT HOTEL &amp; SUITES</h2>
+              <p>RC: 1513032 &bull; Opposite Suleiman Barau Technical College, Kwamba &amp; Oyus, Suleja, Niger State<br>Tel: +234 805 555 8197 &bull; +234 803 619 5957 &bull; Executive Management Office</p>
+            </div>
+          </div>
+          <div class="lh-meta">
+            <div class="lh-title" id="repScopeTitle">Monthly Executive Report</div>
+            <div class="lh-period" id="repMonthLabel">Loading...</div>
+            <div class="lh-date" id="repGeneratedAt">Generated: -</div>
+          </div>
+        </div>
+
+        <!-- Executive Summary Strip -->
+        <div class="report-summary-strip" id="repExecutiveStrip">
+          <div class="rs-box gold">
+            <div class="rs-label">Total Monthly Revenue</div>
+            <div class="rs-val" id="repGrandRevenue">₦0</div>
+            <div class="rs-sub" id="repTotalTx">0 transactions</div>
+          </div>
+          <div class="rs-box">
+            <div class="rs-label">Reception Collected</div>
+            <div class="rs-val" id="repHotelRev">₦0</div>
+            <div class="rs-sub" id="repHotelSub">0 bookings &bull; 0 nights</div>
+          </div>
+          <div class="rs-box">
+            <div class="rs-label">Bar Sales Revenue</div>
+            <div class="rs-val" id="repBarRev">₦0</div>
+            <div class="rs-sub" id="repBarSub">0 drinks &bull; 0 orders</div>
+          </div>
+          <div class="rs-box">
+            <div class="rs-label">Kitchen &amp; Daily Avg</div>
+            <div class="rs-val" id="repKitchenRev">₦0</div>
+            <div class="rs-sub" id="repDailyAvg">Daily Avg: ₦0</div>
+          </div>
+        </div>
+
+        <!-- SECTION A: RECEPTION MONTHLY REPORT -->
+        <div class="report-section" id="repSectionReception">
+          <div class="report-section-title">
+            <h3>🏨 Reception &amp; Accommodation Monthly Report</h3>
+            <span class="tag ok" id="repOccBadge">0% Occupancy</span>
+          </div>
+
+          <div class="report-two-col">
+            <div class="report-subcard">
+              <h4>Occupancy &amp; Billing Summary</h4>
+              <div class="stat-list">
+                <div class="stat-row"><span>Total Bookings</span><strong id="repRecBookings">0</strong></div>
+                <div class="stat-row"><span>Checked-In / Checked-Out / Reserved</span><strong id="repRecStatuses">0 / 0 / 0</strong></div>
+                <div class="stat-row"><span>Total Room Nights Sold</span><strong id="repRecNights">0 Nights</strong></div>
+                <div class="stat-row"><span>Average Stay Duration</span><strong id="repRecAvgStay">0 Nights</strong></div>
+                <div class="stat-row"><span>Total Billed Amount</span><strong id="repRecBilled">₦0</strong></div>
+                <div class="stat-row"><span>Total Amount Collected</span><strong id="repRecCollected" style="color:var(--green);">₦0</strong></div>
+                <div class="stat-row"><span>Outstanding Balance Due</span><strong id="repRecBalance" style="color:#c2410c;">₦0</strong></div>
+              </div>
+            </div>
+
+            <div class="report-subcard">
+              <h4>Reception Collections by Channel</h4>
+              <div class="stat-list">
+                <div class="stat-row"><span>POS Terminal</span><strong id="repRecPos">₦0</strong></div>
+                <div class="stat-row"><span>Cash Payments</span><strong id="repRecCash">₦0</strong></div>
+                <div class="stat-row"><span>Bank Transfer (Zenith)</span><strong id="repRecTransfer">₦0</strong></div>
+                <div class="stat-row"><span>Online / Paystack / Other</span><strong id="repRecOnline">₦0</strong></div>
+              </div>
+              <h4 style="margin-top:1rem;">Performance by Room Category</h4>
+              <div class="table-wrap">
+                <table class="report-table">
+                  <thead><tr><th>Room Type</th><th>Bookings</th><th>Nights</th><th>Collected</th></tr></thead>
+                  <tbody id="repRoomTypesBody"><tr><td colspan="4">No room bookings in this month.</td></tr></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <h4 style="margin:0.75rem 0 0.4rem; font-size:0.8rem; text-transform:uppercase; color:#475569;">Monthly Reception Bookings Ledger (Latest 40)</h4>
+          <div class="table-wrap">
+            <table class="report-table">
+              <thead>
+                <tr>
+                  <th>Ref</th>
+                  <th>Guest Name</th>
+                  <th>Room</th>
+                  <th>Check-In → Out</th>
+                  <th>Nights</th>
+                  <th>Status</th>
+                  <th>Billed</th>
+                  <th>Paid</th>
+                </tr>
+              </thead>
+              <tbody id="repBookingsLedgerBody"><tr><td colspan="8">No bookings recorded for this month.</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- SECTION B: BAR MONTHLY REPORT -->
+        <div class="report-section" id="repSectionBar">
+          <div class="report-section-title">
+            <h3>🍾 Bar &amp; Beverage Monthly Report</h3>
+            <span class="tag ok" id="repBarBadge">0 Drinks Sold</span>
+          </div>
+
+          <div class="report-two-col">
+            <div class="report-subcard">
+              <h4>Bar Sales &amp; Payment Channels</h4>
+              <div class="stat-list">
+                <div class="stat-row"><span>Total Bar Orders</span><strong id="repBarOrders">0</strong></div>
+                <div class="stat-row"><span>Total Bottles / Drinks Sold</span><strong id="repBarDrinks">0</strong></div>
+                <div class="stat-row"><span>Total Bar Revenue</span><strong id="repBarRevenue" style="color:var(--green);">₦0</strong></div>
+                <div class="stat-row"><span>Average Order Value</span><strong id="repBarAvgOrder">₦0</strong></div>
+                <div class="stat-row"><span>POS Card</span><strong id="repBarPos">₦0</strong></div>
+                <div class="stat-row"><span>Cash</span><strong id="repBarCash">₦0</strong></div>
+                <div class="stat-row"><span>Bank Transfer</span><strong id="repBarTransfer">₦0</strong></div>
+                <div class="stat-row"><span>Charged to Guest Room</span><strong id="repBarRoom">₦0</strong></div>
+              </div>
+            </div>
+
+            <div class="report-subcard">
+              <h4>Bar Stock Health &amp; Staff Summary</h4>
+              <div class="stat-list" style="margin-bottom:0.85rem;">
+                <div class="stat-row"><span>Active Bar Products</span><strong id="repBarActiveItems">0</strong></div>
+                <div class="stat-row"><span>Current Bottles in Stock</span><strong id="repBarStockBottles">0</strong></div>
+                <div class="stat-row"><span>Recorded Breakage</span><strong id="repBarBreakage">0</strong></div>
+                <div class="stat-row"><span>Low Stock Alerts (≤ 5)</span><strong id="repBarLowStock" style="color:#dc2626;">0</strong></div>
+              </div>
+              <h4>Sales by Bar Staff</h4>
+              <div class="table-wrap">
+                <table class="report-table">
+                  <thead><tr><th>Staff Name</th><th>Orders</th><th>Drinks</th><th>Revenue</th></tr></thead>
+                  <tbody id="repBarStaffBody"><tr><td colspan="4">No bar staff sales in this month.</td></tr></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <h4 style="margin:0.75rem 0 0.4rem; font-size:0.8rem; text-transform:uppercase; color:#475569;">Monthly Drinks Sold Breakdown (Top 20)</h4>
+          <div class="table-wrap">
+            <table class="report-table">
+              <thead><tr><th>#</th><th>Drink / Beverage Name</th><th>Qty Sold</th><th>Total Revenue</th></tr></thead>
+              <tbody id="repDrinksTableBody"><tr><td colspan="4">No drink sales recorded for this month.</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- SECTION C: KITCHEN & DAILY REVENUE LOG -->
+        <div class="report-section" id="repSectionDaily">
+          <div class="report-section-title">
+            <h3>📅 Daily Revenue Audit &amp; Kitchen Summary</h3>
+            <span class="tag" id="repKitchenTag">Kitchen: ₦0</span>
+          </div>
+          <div class="table-wrap">
+            <table class="report-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Bookings</th>
+                  <th>Reception Collected</th>
+                  <th>Bar Sales</th>
+                  <th>Kitchen Sales</th>
+                  <th>Daily Total</th>
+                </tr>
+              </thead>
+              <tbody id="repDailyBody"><tr><td colspan="6">No transactions recorded in this month.</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Official Sign-Off Footer -->
+        <div class="signoff-grid">
+          <div class="signoff-box">
+            <div class="signoff-line"></div>
+            <strong>Prepared By (Front Office / Bar Lead)</strong>
+            <span>Date &amp; Signature</span>
+          </div>
+          <div class="signoff-box">
+            <div class="signoff-line"></div>
+            <strong>Checked By (Accounts / Audit)</strong>
+            <span>Date &amp; Signature</span>
+          </div>
+          <div class="signoff-box">
+            <div class="signoff-line"></div>
+            <strong>Approved By (Executive Manager / Director)</strong>
+            <span>Date &amp; Signature</span>
+          </div>
+        </div>
+      </div>
+    </div><!-- /#monthlyReportView -->
   </div>
 
   <script>
@@ -742,6 +1213,7 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
 
       document.querySelectorAll('.period-btn[data-period]').forEach(btn => {
         btn.addEventListener('click', () => {
+          showLiveView();
           document.querySelectorAll('.period-btn[data-period]').forEach(b => b.classList.remove('active'));
           btn.classList.add('active');
           currentPeriod = btn.getAttribute('data-period');
@@ -749,7 +1221,156 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
         });
       });
 
-      document.getElementById('btnRefreshMetrics').addEventListener('click', loadMetrics);
+      document.getElementById('btnRefreshMetrics').addEventListener('click', () => {
+        if (document.getElementById('monthlyReportView').style.display !== 'none') {
+          loadMonthlyReport();
+        } else {
+          loadMetrics();
+        }
+      });
+
+      function showLiveView() {
+        document.getElementById('liveOverviewView').style.display = 'block';
+        document.getElementById('monthlyReportView').style.display = 'none';
+      }
+
+      function showMonthlyView() {
+        document.getElementById('liveOverviewView').style.display = 'none';
+        document.getElementById('monthlyReportView').style.display = 'block';
+        document.querySelectorAll('.period-btn[data-period]').forEach(b => b.classList.remove('active'));
+        loadMonthlyReport();
+      }
+
+      function applyReportScope() {
+        const scope = document.getElementById('reportScopeSelect').value;
+        const secRec = document.getElementById('repSectionReception');
+        const secBar = document.getElementById('repSectionBar');
+        const secDaily = document.getElementById('repSectionDaily');
+        const titleEl = document.getElementById('repScopeTitle');
+
+        if (scope === 'reception') {
+          secRec.style.display = 'block';
+          secBar.style.display = 'none';
+          secDaily.style.display = 'none';
+          titleEl.textContent = 'Reception Monthly Report';
+        } else if (scope === 'bar') {
+          secRec.style.display = 'none';
+          secBar.style.display = 'block';
+          secDaily.style.display = 'none';
+          titleEl.textContent = 'Bar & Beverage Monthly Report';
+        } else {
+          secRec.style.display = 'block';
+          secBar.style.display = 'block';
+          secDaily.style.display = 'block';
+          titleEl.textContent = 'Monthly Executive Report';
+        }
+      }
+
+      function loadMonthlyReport() {
+        const monthVal = document.getElementById('reportMonthInput').value;
+        const url = `${AJAX_URL}?action=kc_metrics_get_monthly_report&month=${encodeURIComponent(monthVal)}&token=${encodeURIComponent(sessionToken)}`;
+        fetch(url)
+          .then(r => r.json())
+          .then(res => {
+            if (!res.success) return;
+            const rpt = res.data;
+            document.getElementById('repMonthLabel').textContent = rpt.month_label;
+            document.getElementById('repGeneratedAt').textContent = `Generated: ${rpt.generated_at}`;
+
+            // Executive Strip
+            document.getElementById('repGrandRevenue').textContent = fmtMoney(rpt.grand_revenue);
+            document.getElementById('repTotalTx').textContent = `${rpt.total_transactions} transactions`;
+            document.getElementById('repHotelRev').textContent = fmtMoney(rpt.reception.total_collected);
+            document.getElementById('repHotelSub').textContent = `${rpt.reception.bookings_count} bookings • ${rpt.reception.nights_sold} nights`;
+            document.getElementById('repBarRev').textContent = fmtMoney(rpt.bar.total_revenue);
+            document.getElementById('repBarSub').textContent = `${rpt.bar.drinks_sold} drinks • ${rpt.bar.orders_count} orders`;
+            document.getElementById('repKitchenRev').textContent = fmtMoney(rpt.kitchen.total_revenue);
+            document.getElementById('repDailyAvg').textContent = `Daily Avg: ${fmtMoney(rpt.daily_avg_revenue)}`;
+
+            // Reception Section
+            const rec = rpt.reception;
+            document.getElementById('repOccBadge').textContent = `${rec.occupancy_rate}% Occupancy`;
+            document.getElementById('repRecBookings').textContent = rec.bookings_count;
+            document.getElementById('repRecStatuses').textContent = `${rec.checked_in} / ${rec.checked_out} / ${rec.reserved}`;
+            document.getElementById('repRecNights').textContent = `${rec.nights_sold} Nights`;
+            document.getElementById('repRecAvgStay').textContent = `${rec.avg_stay_nights} Nights`;
+            document.getElementById('repRecBilled').textContent = fmtMoney(rec.total_billed);
+            document.getElementById('repRecCollected').textContent = fmtMoney(rec.total_collected);
+            document.getElementById('repRecBalance').textContent = fmtMoney(rec.balance_due);
+            document.getElementById('repRecPos').textContent = fmtMoney(rec.pos_collected);
+            document.getElementById('repRecCash').textContent = fmtMoney(rec.cash_collected);
+            document.getElementById('repRecTransfer').textContent = fmtMoney(rec.transfer_collected);
+            document.getElementById('repRecOnline').textContent = fmtMoney(rec.online_collected);
+
+            const rtBody = document.getElementById('repRoomTypesBody');
+            rtBody.innerHTML = (rec.room_types && rec.room_types.length)
+              ? rec.room_types.map(rt => `<tr><td><strong>${esc(rt.room_type)}</strong></td><td>${rt.bookings}</td><td>${rt.nights}</td><td><strong>${fmtMoney(rt.collected)}</strong></td></tr>`).join('')
+              : '<tr><td colspan="4">No room bookings in this month.</td></tr>';
+
+            const blBody = document.getElementById('repBookingsLedgerBody');
+            blBody.innerHTML = (rec.bookings_list && rec.bookings_list.length)
+              ? rec.bookings_list.map(b => `<tr>
+                  <td>${esc(b.booking_ref)}</td>
+                  <td><strong>${esc(b.guest_name)}</strong></td>
+                  <td>${esc(b.room_number)} (${esc(b.room_type)})</td>
+                  <td>${esc(b.check_in)} → ${esc(b.check_out)}</td>
+                  <td>${b.nights}</td>
+                  <td><span class="status-pill st-${esc(b.booking_status)}">${esc(b.booking_status.replace('_',' '))}</span></td>
+                  <td>${fmtMoney(b.total_amount)}</td>
+                  <td><strong>${fmtMoney(b.amount_paid)}</strong></td>
+                </tr>`).join('')
+              : '<tr><td colspan="8">No bookings recorded for this month.</td></tr>';
+
+            // Bar Section
+            const bar = rpt.bar;
+            document.getElementById('repBarBadge').textContent = `${bar.drinks_sold} Drinks Sold`;
+            document.getElementById('repBarOrders').textContent = bar.orders_count;
+            document.getElementById('repBarDrinks').textContent = bar.drinks_sold;
+            document.getElementById('repBarRevenue').textContent = fmtMoney(bar.total_revenue);
+            document.getElementById('repBarAvgOrder').textContent = fmtMoney(bar.avg_order_val);
+            document.getElementById('repBarPos').textContent = fmtMoney(bar.pos_sales);
+            document.getElementById('repBarCash').textContent = fmtMoney(bar.cash_sales);
+            document.getElementById('repBarTransfer').textContent = fmtMoney(bar.transfer_sales);
+            document.getElementById('repBarRoom').textContent = fmtMoney(bar.room_sales);
+
+            document.getElementById('repBarActiveItems').textContent = bar.stock_summary.active_items;
+            document.getElementById('repBarStockBottles').textContent = bar.stock_summary.total_bottles;
+            document.getElementById('repBarBreakage').textContent = bar.stock_summary.total_breakage;
+            document.getElementById('repBarLowStock').textContent = bar.stock_summary.low_stock_count;
+
+            const bsBody = document.getElementById('repBarStaffBody');
+            bsBody.innerHTML = (bar.staff_breakdown && bar.staff_breakdown.length)
+              ? bar.staff_breakdown.map(s => `<tr><td><strong>${esc(s.staff)}</strong></td><td>${s.orders}</td><td>${s.bottles}</td><td><strong>${fmtMoney(s.revenue)}</strong></td></tr>`).join('')
+              : '<tr><td colspan="4">No bar staff sales in this month.</td></tr>';
+
+            const dtBody = document.getElementById('repDrinksTableBody');
+            dtBody.innerHTML = (bar.drinks_breakdown && bar.drinks_breakdown.length)
+              ? bar.drinks_breakdown.map((d, idx) => `<tr><td>${idx + 1}</td><td><strong>${esc(d.name)}</strong></td><td>${d.qty}</td><td><strong>${fmtMoney(d.amount)}</strong></td></tr>`).join('')
+              : '<tr><td colspan="4">No drink sales recorded for this month.</td></tr>';
+
+            // Daily Revenue Audit
+            document.getElementById('repKitchenTag').textContent = `Kitchen: ${fmtMoney(rpt.kitchen.total_revenue)} (${rpt.kitchen.items_sold} items)`;
+            const dailyBody = document.getElementById('repDailyBody');
+            dailyBody.innerHTML = (rpt.daily_breakdown && rpt.daily_breakdown.length)
+              ? rpt.daily_breakdown.map(day => {
+                  const tot = (day.hotel || 0) + (day.bar || 0) + (day.kitchen || 0);
+                  return `<tr><td><strong>${esc(day.date)}</strong></td><td>${day.bookings}</td><td>${fmtMoney(day.hotel)}</td><td>${fmtMoney(day.bar)}</td><td>${fmtMoney(day.kitchen)}</td><td><strong>${fmtMoney(tot)}</strong></td></tr>`;
+                }).join('')
+              : '<tr><td colspan="6">No transactions recorded in this month.</td></tr>';
+
+            applyReportScope();
+          });
+      }
+
+      document.getElementById('btnMonthlyReportView').addEventListener('click', showMonthlyView);
+      document.getElementById('btnBackToLive').addEventListener('click', () => {
+        showLiveView();
+        document.querySelector('.period-btn[data-period="today"]').classList.add('active');
+      });
+      document.getElementById('reportMonthInput').addEventListener('change', loadMonthlyReport);
+      document.getElementById('reportScopeSelect').addEventListener('change', applyReportScope);
+      document.getElementById('btnReloadMonthly').addEventListener('click', loadMonthlyReport);
+      document.getElementById('btnPrintMonthly').addEventListener('click', () => window.print());
 
       if (IS_WP_ADMIN) {
         loadMetrics();

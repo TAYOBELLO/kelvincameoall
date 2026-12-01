@@ -400,3 +400,257 @@ function kc_metrics_ajax_get_summary() {
         'kitchen'          => $kitchen,
     ));
 }
+
+/**
+ * AJAX: Fetch Comprehensive Printable Monthly Report (Reception, Bar, Kitchen & Daily Breakdown)
+ */
+add_action('wp_ajax_kc_metrics_get_monthly_report', 'kc_metrics_ajax_get_monthly_report');
+add_action('wp_ajax_nopriv_kc_metrics_get_monthly_report', 'kc_metrics_ajax_get_monthly_report');
+function kc_metrics_ajax_get_monthly_report() {
+    global $wpdb;
+
+    $token = isset($_REQUEST['token']) ? sanitize_text_field($_REQUEST['token']) : '';
+    $is_valid = wp_verify_nonce($token, 'kc_metrics_manager_session') || (is_user_logged_in() && current_user_can('manage_options'));
+    if (!$is_valid) {
+        wp_send_json_error(array('message' => 'Unauthorized session. Please unlock with Manager PIN.'), 403);
+    }
+
+    $month_raw = isset($_REQUEST['month']) ? sanitize_text_field($_REQUEST['month']) : current_time('Y-m');
+    if (!preg_match('/^\d{4}-\d{2}$/', $month_raw)) {
+        $month_raw = current_time('Y-m');
+    }
+
+    $start = $month_raw . '-01 00:00:00';
+    $days_in_month = (int) date('t', strtotime($month_raw . '-01'));
+    $end = sprintf('%s-%02d 23:59:59', $month_raw, $days_in_month);
+    $month_label = date('F Y', strtotime($month_raw . '-01'));
+
+    // ------------------------------------------------------------------
+    // 1. RECEPTION / HOTEL MONTHLY REPORT
+    // ------------------------------------------------------------------
+    $t_bookings = $wpdb->prefix . 'kc_hotel_bookings';
+    $t_rooms    = $wpdb->prefix . 'kc_hotel_rooms';
+
+    $total_rooms = kc_metrics_table_exists($t_rooms) ? (int) $wpdb->get_var("SELECT COUNT(*) FROM $t_rooms") : 0;
+
+    $reception = array(
+        'total_rooms'       => $total_rooms,
+        'bookings_count'    => 0,
+        'checked_in'        => 0,
+        'checked_out'       => 0,
+        'reserved'          => 0,
+        'cancelled'         => 0,
+        'nights_sold'       => 0,
+        'avg_stay_nights'   => 0.0,
+        'occupancy_rate'    => 0.0,
+        'total_billed'      => 0.0,
+        'total_collected'   => 0.0,
+        'balance_due'       => 0.0,
+        'pos_collected'     => 0.0,
+        'cash_collected'    => 0.0,
+        'transfer_collected'=> 0.0,
+        'online_collected'  => 0.0,
+        'room_types'        => array(),
+        'bookings_list'     => array(),
+    );
+
+    $daily_map = array();
+
+    if (kc_metrics_table_exists($t_bookings)) {
+        $b_rows = $wpdb->get_results($wpdb->prepare("
+            SELECT booking_ref, guest_name, room_number, room_type, branch, check_in, check_out,
+                   nights, total_amount, amount_paid, balance_due, payment_method, booking_status, created_at
+            FROM $t_bookings
+            WHERE created_at >= %s AND created_at <= %s
+            ORDER BY created_at DESC
+        ", $start, $end));
+
+        $rt_tally = array();
+        foreach ($b_rows as $b) {
+            $reception['bookings_count']++;
+            $st = $b->booking_status;
+            if ($st === 'checked_in') $reception['checked_in']++;
+            elseif ($st === 'checked_out') $reception['checked_out']++;
+            elseif ($st === 'reserved') $reception['reserved']++;
+            elseif ($st === 'cancelled') $reception['cancelled']++;
+
+            if ($st !== 'cancelled') {
+                $nights = max(1, (int) $b->nights);
+                $billed = (float) $b->total_amount;
+                $paid   = (float) $b->amount_paid;
+                $bal    = (float) $b->balance_due;
+
+                $reception['nights_sold']     += $nights;
+                $reception['total_billed']    += $billed;
+                $reception['total_collected'] += $paid;
+                if (in_array($st, array('reserved', 'checked_in'), true)) {
+                    $reception['balance_due'] += $bal;
+                }
+
+                $pm = strtolower((string) $b->payment_method);
+                if ($pm === 'pos') $reception['pos_collected'] += $paid;
+                elseif ($pm === 'cash') $reception['cash_collected'] += $paid;
+                elseif (strpos($pm, 'transfer') !== false || strpos($pm, 'bank') !== false) $reception['transfer_collected'] += $paid;
+                else $reception['online_collected'] += $paid;
+
+                $rtype = $b->room_type ?: 'Standard Room';
+                if (!isset($rt_tally[$rtype])) {
+                    $rt_tally[$rtype] = array('room_type' => $rtype, 'bookings' => 0, 'nights' => 0, 'billed' => 0.0, 'collected' => 0.0);
+                }
+                $rt_tally[$rtype]['bookings']++;
+                $rt_tally[$rtype]['nights']    += $nights;
+                $rt_tally[$rtype]['billed']    += $billed;
+                $rt_tally[$rtype]['collected'] += $paid;
+
+                $day_key = substr($b->created_at, 0, 10);
+                if (!isset($daily_map[$day_key])) {
+                    $daily_map[$day_key] = array('date' => $day_key, 'bookings' => 0, 'hotel' => 0.0, 'bar' => 0.0, 'kitchen' => 0.0);
+                }
+                $daily_map[$day_key]['bookings']++;
+                $daily_map[$day_key]['hotel'] += $paid;
+            }
+        }
+
+        usort($rt_tally, function ($a, $b) {
+            return $b['collected'] <=> $a['collected'];
+        });
+        $reception['room_types'] = array_values($rt_tally);
+        $reception['bookings_list'] = array_slice($b_rows, 0, 40);
+
+        $active_bookings = $reception['bookings_count'] - $reception['cancelled'];
+        if ($active_bookings > 0) {
+            $reception['avg_stay_nights'] = round($reception['nights_sold'] / $active_bookings, 1);
+        }
+        if ($total_rooms > 0 && $days_in_month > 0) {
+            $reception['occupancy_rate'] = round(($reception['nights_sold'] / ($total_rooms * $days_in_month)) * 100, 1);
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // 2. BAR MONTHLY REPORT
+    // ------------------------------------------------------------------
+    $t_bar_orders   = $wpdb->prefix . 'kc_bar_orders';
+    $t_bar_products = $wpdb->prefix . 'kc_bar_products';
+
+    $bar_base = kc_metrics_query_pos_summary($t_bar_orders, $start, $end, 'Drink');
+    $bar = array(
+        'orders_count'   => $bar_base['orders_count'],
+        'drinks_sold'    => $bar_base['items_sold'],
+        'total_revenue'  => $bar_base['total_revenue'],
+        'avg_order_val'  => $bar_base['orders_count'] > 0 ? round($bar_base['total_revenue'] / $bar_base['orders_count'], 2) : 0.0,
+        'pos_sales'      => $bar_base['pos_sales'],
+        'cash_sales'     => $bar_base['cash_sales'],
+        'transfer_sales' => $bar_base['transfer_sales'],
+        'room_sales'     => $bar_base['room_sales'],
+        'drinks_breakdown' => array(),
+        'staff_breakdown'  => array(),
+        'stock_summary'    => array('active_items' => 0, 'total_bottles' => 0, 'total_breakage' => 0, 'low_stock_count' => 0),
+    );
+
+    if (kc_metrics_table_exists($t_bar_orders)) {
+        $bar_rows = $wpdb->get_results($wpdb->prepare("
+            SELECT items_json, total_items, total_amount, staff_name, created_at
+            FROM $t_bar_orders
+            WHERE status != 'cancelled' AND created_at >= %s AND created_at <= %s
+        ", $start, $end));
+
+        $drink_tally = array();
+        $staff_tally = array();
+
+        foreach ($bar_rows as $row) {
+            $staff = $row->staff_name ?: 'Bar Staff';
+            if (!isset($staff_tally[$staff])) {
+                $staff_tally[$staff] = array('staff' => $staff, 'orders' => 0, 'bottles' => 0, 'revenue' => 0.0);
+            }
+            $staff_tally[$staff]['orders']++;
+            $staff_tally[$staff]['bottles'] += (int) $row->total_items;
+            $staff_tally[$staff]['revenue'] += (float) $row->total_amount;
+
+            $day_key = substr($row->created_at, 0, 10);
+            if (!isset($daily_map[$day_key])) {
+                $daily_map[$day_key] = array('date' => $day_key, 'bookings' => 0, 'hotel' => 0.0, 'bar' => 0.0, 'kitchen' => 0.0);
+            }
+            $daily_map[$day_key]['bar'] += (float) $row->total_amount;
+
+            $items = json_decode($row->items_json, true);
+            if (!is_array($items)) continue;
+            foreach ($items as $item) {
+                $name = isset($item['name']) ? $item['name'] : 'Drink';
+                $qty  = isset($item['qty']) ? (int) $item['qty'] : 1;
+                $amt  = isset($item['subtotal']) ? (float) $item['subtotal'] : ((float) ($item['price'] ?? 0) * $qty);
+                if (!isset($drink_tally[$name])) {
+                    $drink_tally[$name] = array('name' => $name, 'qty' => 0, 'amount' => 0.0);
+                }
+                $drink_tally[$name]['qty']    += $qty;
+                $drink_tally[$name]['amount'] += $amt;
+            }
+        }
+
+        usort($drink_tally, function ($a, $b) { return $b['qty'] <=> $a['qty']; });
+        usort($staff_tally, function ($a, $b) { return $b['revenue'] <=> $a['revenue']; });
+        $bar['drinks_breakdown'] = array_slice($drink_tally, 0, 20);
+        $bar['staff_breakdown']  = array_values($staff_tally);
+    }
+
+    if (kc_metrics_table_exists($t_bar_products)) {
+        $stock_row = $wpdb->get_row("
+            SELECT
+                COUNT(*) AS active_items,
+                COALESCE(SUM(current_stock), 0) AS total_bottles,
+                COALESCE(SUM(breakage), 0) AS total_breakage,
+                SUM(CASE WHEN current_stock <= 5 THEN 1 ELSE 0 END) AS low_stock_count
+            FROM $t_bar_products
+            WHERE is_active = 1
+        ");
+        if ($stock_row) {
+            $bar['stock_summary'] = array(
+                'active_items'    => (int) $stock_row->active_items,
+                'total_bottles'   => (int) $stock_row->total_bottles,
+                'total_breakage'  => (int) $stock_row->total_breakage,
+                'low_stock_count' => (int) $stock_row->low_stock_count,
+            );
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // 3. KITCHEN MONTHLY REPORT
+    // ------------------------------------------------------------------
+    $t_kitchen_orders = $wpdb->prefix . 'kc_kitchen_orders';
+    $kitchen = kc_metrics_query_pos_summary($t_kitchen_orders, $start, $end, 'Dish');
+
+    if (kc_metrics_table_exists($t_kitchen_orders)) {
+        $k_days = $wpdb->get_results($wpdb->prepare("
+            SELECT DATE(created_at) AS d, COALESCE(SUM(total_amount), 0) AS amt
+            FROM $t_kitchen_orders
+            WHERE status != 'cancelled' AND created_at >= %s AND created_at <= %s
+            GROUP BY DATE(created_at)
+        ", $start, $end));
+        foreach ($k_days as $kd) {
+            $day_key = $kd->d;
+            if (!isset($daily_map[$day_key])) {
+                $daily_map[$day_key] = array('date' => $day_key, 'bookings' => 0, 'hotel' => 0.0, 'bar' => 0.0, 'kitchen' => 0.0);
+            }
+            $daily_map[$day_key]['kitchen'] += (float) $kd->amt;
+        }
+    }
+
+    krsort($daily_map);
+    $daily_rows = array_values($daily_map);
+
+    $grand_revenue = $reception['total_collected'] + $bar['total_revenue'] + $kitchen['total_revenue'];
+    $total_tx = ($reception['bookings_count'] - $reception['cancelled']) + $bar['orders_count'] + $kitchen['orders_count'];
+
+    wp_send_json_success(array(
+        'month'              => $month_raw,
+        'month_label'        => $month_label,
+        'days_in_month'      => $days_in_month,
+        'generated_at'       => current_time('M j, Y g:i A'),
+        'grand_revenue'      => $grand_revenue,
+        'total_transactions' => $total_tx,
+        'daily_avg_revenue'  => $days_in_month > 0 ? round($grand_revenue / $days_in_month, 2) : 0.0,
+        'reception'          => $reception,
+        'bar'                => $bar,
+        'kitchen'            => $kitchen,
+        'daily_breakdown'    => $daily_rows,
+    ));
+}
