@@ -1955,6 +1955,9 @@ $reserve_url = home_url('/hospitality/');
         <button class="tab-btn" data-tab="ledger" onclick="KCHotelApp.switchTab('ledger')">
           💳 Payment Ledger
         </button>
+        <button class="tab-btn" data-tab="police" onclick="KCHotelApp.switchTab('police')">
+          🚔 Police / DSS Report
+        </button>
       </div>
 
       <div class="tab-right-tools">
@@ -2301,6 +2304,91 @@ $reserve_url = home_url('/hospitality/');
             <tbody id="ledgerTableBody"></tbody>
           </table>
         </div>
+      </div>
+    </section>
+
+    <!-- TAB 6: POLICE / DSS / SBI SECURITY GUEST MANIFEST REPORT -->
+    <section id="tabPolice" style="display: none;">
+      <div class="table-card" style="padding: 20px; margin-bottom: 20px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px;">
+          <div>
+            <h2 style="font-size: 18px; font-weight: 800; color: var(--kc-navy-900); margin: 0;">🚔 Police / Security Guest Manifest (DSS &amp; SBI)</h2>
+            <p style="font-size: 13px; color: var(--kc-slate-500); margin: 4px 0 0;">Select the guests to include in the official security manifest and print for DSS &amp; SBI officers to sign.</p>
+          </div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+            <span id="policeSelectedCountBadge" style="background: rgba(212,175,55,0.16); color: #92400e; font-size: 12px; font-weight: 800; padding: 6px 12px; border-radius: 999px;">0 Guests Selected</span>
+            <button type="button" class="btn btn-gold" onclick="KCHotelApp.printPoliceReport()">
+              🖨️ Print Official Police / DSS / SBI Report
+            </button>
+          </div>
+        </div>
+
+        <!-- Report Header Controls -->
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-bottom: 14px; background: var(--kc-slate-50); padding: 12px; border-radius: 10px; border: 1px solid var(--kc-slate-200);">
+          <div>
+            <label style="font-size: 11px; font-weight: 700; color: var(--kc-slate-600); display: block; margin-bottom: 4px;">Report Date</label>
+            <input type="date" id="policeReportDate" class="form-control" value="<?php echo esc_attr(current_time('Y-m-d')); ?>" onchange="KCHotelApp.renderPolicePreview()">
+          </div>
+          <div>
+            <label style="font-size: 11px; font-weight: 700; color: var(--kc-slate-600); display: block; margin-bottom: 4px;">Branch Location</label>
+            <select id="policeReportBranch" class="form-control" onchange="KCHotelApp.renderPolicePreview()">
+              <option value="Main Hotel (Opposite Technical, Kwamba, Suleja)">Main Hotel (Kwamba, Suleja)</option>
+              <option value="The Annex (Oyus, Suleja, Niger State)">The Annex (Oyus, Suleja)</option>
+              <option value="All Branches (Kwamba &amp; Oyus, Suleja)">All Branches (Kwamba &amp; Oyus)</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size: 11px; font-weight: 700; color: var(--kc-slate-600); display: block; margin-bottom: 4px;">Guest List Filter</label>
+            <select id="policeGuestFilter" class="form-control" onchange="KCHotelApp.renderPoliceReportList()">
+              <option value="checked_in">Currently In-House (Checked-In)</option>
+              <option value="active">In-House + Reserved</option>
+              <option value="all">All Recent Guests (Latest 60)</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size: 11px; font-weight: 700; color: var(--kc-slate-600); display: block; margin-bottom: 4px;">Security Remarks (Optional)</label>
+            <input type="text" id="policeReportRemarks" class="form-control" placeholder="e.g. All guests verified at front desk" oninput="KCHotelApp.renderPolicePreview()">
+          </div>
+        </div>
+
+        <!-- Quick Selection Buttons -->
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;">
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button type="button" class="btn btn-outline-dark btn-sm" onclick="KCHotelApp.selectAllPoliceGuests(true)">☑️ Select All Shown</button>
+            <button type="button" class="btn btn-outline-dark btn-sm" onclick="KCHotelApp.selectAllPoliceGuests(false)">☐ Clear Selection</button>
+          </div>
+          <input type="text" id="policeSearchInput" class="form-control" placeholder="🔍 Filter guest name or room..." style="max-width: 240px;" oninput="KCHotelApp.renderPoliceReportList()">
+        </div>
+
+        <!-- Selectable Guests Table -->
+        <div class="table-responsive" style="max-height: 360px; overflow-y: auto; border: 1px solid var(--kc-slate-200); border-radius: 10px;">
+          <table class="data-table" style="width: 100%;">
+            <thead>
+              <tr>
+                <th style="width: 44px; text-align: center;">Pick</th>
+                <th>Room</th>
+                <th>Guest Full Name</th>
+                <th>Phone</th>
+                <th>Address</th>
+                <th>ID Number</th>
+                <th>Check-In → Out</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="policeGuestSelectBody">
+              <tr><td colspan="8" style="text-align: center; padding: 20px; color: var(--kc-slate-500);">Loading guests...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- LIVE PRINTABLE PREVIEW -->
+      <div class="table-card" style="padding: 24px; background: #ffffff; border: 1px solid #cbd5e1;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px dashed #cbd5e1;">
+          <span style="font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b;">📄 Live Official Report Preview (DSS &amp; SBI Copy)</span>
+          <button type="button" class="btn btn-gold btn-sm" onclick="KCHotelApp.printPoliceReport()">🖨️ Print Report</button>
+        </div>
+        <div id="policeReportPreviewContainer"></div>
       </div>
     </section>
 
@@ -5837,12 +5925,199 @@ $reserve_url = home_url('/hospitality/');
         document.getElementById('tabInventory').style.display = tabName === 'inventory' ? 'block' : 'none';
         document.getElementById('tabSales').style.display = tabName === 'sales' ? 'block' : 'none';
         document.getElementById('tabLedger').style.display = tabName === 'ledger' ? 'block' : 'none';
+        const tabPolice = document.getElementById('tabPolice');
+        if (tabPolice) tabPolice.style.display = tabName === 'police' ? 'block' : 'none';
 
         if (tabName === 'sales') {
           this.loadSalesAnalytics(this.activeSalesPeriod);
         } else if (tabName === 'inventory') {
           this.renderInventoryTable();
+        } else if (tabName === 'police') {
+          this.renderPoliceReportList(true);
         }
+      },
+
+      // ================================================================
+      // POLICE / DSS / SBI SECURITY GUEST MANIFEST REPORT
+      // ================================================================
+      policeSelectedIds: new Set(),
+      policeInitialized: false,
+
+      getFilteredPoliceBookings: function() {
+        const filterEl = document.getElementById('policeGuestFilter');
+        const searchEl = document.getElementById('policeSearchInput');
+        const mode = filterEl ? filterEl.value : 'checked_in';
+        const q = (searchEl ? searchEl.value : '').trim().toLowerCase();
+
+        const list = (this.bookings || []).filter(b => {
+          if (mode === 'checked_in' && b.booking_status !== 'checked_in') return false;
+          if (mode === 'active' && b.booking_status !== 'checked_in' && b.booking_status !== 'reserved') return false;
+          if (q) {
+            const hay = `${b.guest_name || ''} ${b.room_number || ''} ${b.guest_phone || ''} ${b.guest_address || ''} ${b.booking_ref || ''}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        return list.slice(0, 60);
+      },
+
+      renderPoliceReportList: function(autoSelectFirstOpen) {
+        const list = this.getFilteredPoliceBookings();
+        if (autoSelectFirstOpen && !this.policeInitialized) {
+          this.policeInitialized = true;
+          this.policeSelectedIds = new Set(list.map(b => String(b.id)));
+        }
+
+        const tbody = document.getElementById('policeGuestSelectBody');
+        if (!tbody) return;
+
+        if (!list.length) {
+          tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:20px; color:var(--kc-slate-500);">No guests match this filter. Try switching Guest List Filter to "All Recent Guests".</td></tr>';
+          this.renderPolicePreview();
+          return;
+        }
+
+        tbody.innerHTML = list.map(b => {
+          const checked = this.policeSelectedIds.has(String(b.id)) ? 'checked' : '';
+          return `
+            <tr>
+              <td style="text-align:center;">
+                <input type="checkbox" ${checked} style="width:17px; height:17px; cursor:pointer;" onchange="KCHotelApp.togglePoliceGuest('${b.id}', this.checked)">
+              </td>
+              <td><strong>${this.escapeHtml(b.room_number || '-')}</strong></td>
+              <td><strong>${this.escapeHtml(b.guest_name || '-')}</strong></td>
+              <td>${this.escapeHtml(b.guest_phone || '-')}</td>
+              <td>${this.escapeHtml(b.guest_address || '-')}</td>
+              <td>${this.escapeHtml(b.guest_id_number || '-')}</td>
+              <td style="white-space:nowrap;">${this.escapeHtml(b.check_in || '-')} → ${this.escapeHtml(b.check_out || '-')}</td>
+              <td><span class="status-pill status-pill-${this.escapeHtml(b.booking_status || 'reserved')}">${this.escapeHtml((b.booking_status || '').replace('_', ' '))}</span></td>
+            </tr>
+          `;
+        }).join('');
+
+        this.renderPolicePreview();
+      },
+
+      togglePoliceGuest: function(id, isChecked) {
+        if (isChecked) this.policeSelectedIds.add(String(id));
+        else this.policeSelectedIds.delete(String(id));
+        this.renderPolicePreview();
+      },
+
+      selectAllPoliceGuests: function(selectAll) {
+        const list = this.getFilteredPoliceBookings();
+        if (selectAll) {
+          list.forEach(b => this.policeSelectedIds.add(String(b.id)));
+        } else {
+          this.policeSelectedIds.clear();
+        }
+        this.renderPoliceReportList(false);
+      },
+
+      buildPoliceReportHtml: function() {
+        const selected = (this.bookings || []).filter(b => this.policeSelectedIds.has(String(b.id)));
+        const repDate = (document.getElementById('policeReportDate') || {}).value || new Date().toISOString().slice(0, 10);
+        const branch  = (document.getElementById('policeReportBranch') || {}).value || 'Main Hotel (Kwamba, Suleja)';
+        const remarks = (document.getElementById('policeReportRemarks') || {}).value || '';
+        const staff   = this.currentStaff || 'Front Desk Officer';
+
+        const rowsHtml = selected.length
+          ? selected.map((b, i) => `
+              <tr>
+                <td style="border:1px solid #cbd5e1; padding:6px; text-align:center; font-weight:700;">${i + 1}</td>
+                <td style="border:1px solid #cbd5e1; padding:6px; font-weight:700;">${this.escapeHtml(b.room_number || '-')}</td>
+                <td style="border:1px solid #cbd5e1; padding:6px; font-weight:700;">${this.escapeHtml(b.guest_name || '-')}</td>
+                <td style="border:1px solid #cbd5e1; padding:6px;">${this.escapeHtml(b.guest_phone || '-')}</td>
+                <td style="border:1px solid #cbd5e1; padding:6px;">${this.escapeHtml(b.guest_address || '-')}</td>
+                <td style="border:1px solid #cbd5e1; padding:6px;">${this.escapeHtml(b.guest_id_number || 'N/A')}</td>
+                <td style="border:1px solid #cbd5e1; padding:6px; white-space:nowrap;">${this.escapeHtml(b.check_in || '-')}</td>
+                <td style="border:1px solid #cbd5e1; padding:6px; white-space:nowrap;">${this.escapeHtml(b.check_out || '-')}</td>
+              </tr>
+            `).join('')
+          : `<tr><td colspan="8" style="border:1px solid #cbd5e1; text-align:center; padding:18px; color:#64748b;">No guests selected yet. Check the boxes above to include guests in this report.</td></tr>`;
+
+        return `
+          <div style="font-family:'Inter',Arial,sans-serif; color:#0f172a;">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; border-bottom:2px solid #09172e; padding-bottom:12px; margin-bottom:14px; flex-wrap:wrap; gap:10px;">
+              <div>
+                <h2 style="margin:0; font-size:18px; font-weight:800; color:#09172e; letter-spacing:0.3px;">KELVIN CAMEO RESORT HOTEL &amp; SUITES</h2>
+                <div style="font-size:11px; color:#475569; margin-top:3px;">
+                  CAC Registration: <strong>RC 1513032</strong> &bull; ${this.escapeHtml(branch)}<br>
+                  Tel: +234 805 555 8197 | +234 803 619 5957
+                </div>
+              </div>
+              <div style="text-align:right;">
+                <div style="font-size:13px; font-weight:800; color:#b45309; text-transform:uppercase;">Police / Security Guest Manifest</div>
+                <div style="font-size:12px; font-weight:700; color:#09172e;">DSS &amp; SBI Official Return Copy</div>
+                <div style="font-size:11px; color:#475569;">Date: <strong>${this.escapeHtml(repDate)}</strong> &bull; Total Guests: <strong>${selected.length}</strong></div>
+              </div>
+            </div>
+
+            <table style="width:100%; border-collapse:collapse; font-size:11.5px; margin-bottom:16px;">
+              <thead>
+                <tr style="background:#f1f5f9; color:#09172e;">
+                  <th style="border:1px solid #cbd5e1; padding:7px 6px; width:34px; text-align:center;">S/N</th>
+                  <th style="border:1px solid #cbd5e1; padding:7px 6px;">Room</th>
+                  <th style="border:1px solid #cbd5e1; padding:7px 6px;">Guest Full Name</th>
+                  <th style="border:1px solid #cbd5e1; padding:7px 6px;">Phone Number</th>
+                  <th style="border:1px solid #cbd5e1; padding:7px 6px;">Residential Address</th>
+                  <th style="border:1px solid #cbd5e1; padding:7px 6px;">ID / Means of ID</th>
+                  <th style="border:1px solid #cbd5e1; padding:7px 6px;">Check-In</th>
+                  <th style="border:1px solid #cbd5e1; padding:7px 6px;">Check-Out</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${rowsHtml}
+              </tbody>
+            </table>
+
+            ${remarks ? `<div style="font-size:11.5px; margin-bottom:16px; padding:8px 10px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px;"><strong>Security / Front Desk Remarks:</strong> ${this.escapeHtml(remarks)}</div>` : ''}
+
+            <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:18px; margin-top:26px; padding-top:14px; border-top:2px dashed #cbd5e1;">
+              <div style="font-size:11px; color:#334155;">
+                <div style="font-weight:800; color:#09172e; margin-bottom:6px; text-transform:uppercase;">1. Hotel Reception / Manager</div>
+                <div style="margin-bottom:6px;">Name: <strong>${this.escapeHtml(staff)}</strong></div>
+                <div style="border-bottom:1px solid #475569; height:26px; margin-bottom:4px;"></div>
+                <div>Signature, Date &amp; Hotel Stamp</div>
+              </div>
+              <div style="font-size:11px; color:#334155;">
+                <div style="font-weight:800; color:#09172e; margin-bottom:6px; text-transform:uppercase;">2. DSS Officer (Dept. of State Services)</div>
+                <div style="border-bottom:1px solid #94a3b8; height:18px; margin-bottom:6px; font-size:10px; color:#64748b;">Name &amp; Rank:</div>
+                <div style="border-bottom:1px solid #475569; height:26px; margin-bottom:4px;"></div>
+                <div>DSS Officer Signature &amp; Date</div>
+              </div>
+              <div style="font-size:11px; color:#334155;">
+                <div style="font-weight:800; color:#09172e; margin-bottom:6px; text-transform:uppercase;">3. SBI Officer (State Bureau of Investigation)</div>
+                <div style="border-bottom:1px solid #94a3b8; height:18px; margin-bottom:6px; font-size:10px; color:#64748b;">Name &amp; Rank / AP No.:</div>
+                <div style="border-bottom:1px solid #475569; height:26px; margin-bottom:4px;"></div>
+                <div>SBI Officer Signature &amp; Date</div>
+              </div>
+            </div>
+          </div>
+        `;
+      },
+
+      renderPolicePreview: function() {
+        const badge = document.getElementById('policeSelectedCountBadge');
+        if (badge) badge.textContent = `${this.policeSelectedIds.size} Guest${this.policeSelectedIds.size === 1 ? '' : 's'} Selected`;
+        const box = document.getElementById('policeReportPreviewContainer');
+        if (box) box.innerHTML = this.buildPoliceReportHtml();
+      },
+
+      printPoliceReport: function() {
+        if (this.policeSelectedIds.size === 0) {
+          this.showToast('Please select at least one guest for the Police / DSS / SBI report.', true);
+          return;
+        }
+        const html = this.buildPoliceReportHtml();
+        const win = window.open('', '_blank', 'width=1050,height=780');
+        if (!win) {
+          this.showToast('Popup blocked. Please allow popups to print the Police Report.', true);
+          return;
+        }
+        win.document.write(`<!DOCTYPE html><html><head><title>Police / DSS / SBI Guest Manifest — Kelvin Cameo Resort</title><style>@page{size:A4 landscape;margin:10mm;}body{margin:0;padding:14px;background:#fff;}</style></head><body>${html}<script>window.onload=function(){window.print();};<\/script></body></html>`);
+        win.document.close();
       },
 
       setWingFilter: function(wing) {
