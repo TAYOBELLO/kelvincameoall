@@ -5,7 +5,9 @@
  *
  * Kelvin Cameo Resort Hotel - Kitchen & Restaurant Management System
  * Official RC: 1513032
- * Access Levels: Admin PIN (1122) | Kitchen Staff PIN (1613)
+ * Access Levels: Admin PIN (1122) | Kitchen Cashier PIN (1613, 5957)
+ * Features: POS & Manual Orders, Price Editor, Free Complimentary Breakfast Tracker,
+ *           Private Raw Stock & Low Stock Store, Printable Monthly Kitchen Report
  *
  * @package Kelvin_Cameo
  */
@@ -14,1781 +16,1252 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-$ajax_url = admin_url('admin-ajax.php');
+$ajax_url  = admin_url('admin-ajax.php');
 $site_home = home_url('/');
+$theme_uri = get_template_directory_uri();
 ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Kitchen POS &amp; Inventory | Kelvin Cameo Resort (RC 1513032)</title>
-  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Kitchen POS &amp; Store | Kelvin Cameo Resort (RC 1513032)</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
-  <script>
-    (function() {
-      var savedTheme = localStorage.getItem('kc_kitchen_theme') || 'dark';
-      document.documentElement.setAttribute('data-theme', savedTheme);
-    })();
-  </script>
-  
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <style>
     :root {
-      --kc-navy-950: #040914;
-      --kc-navy-900: #060e1e;
-      --kc-navy-800: #0b1a36;
-      --kc-navy-700: #122852;
-      --kc-terracotta: #ea580c;
-      --kc-amber-500: #f59e0b;
-      --kc-amber-600: #d97706;
-      --kc-gold-500: #eab308;
-      --kc-emerald-500: #10b981;
-      --kc-emerald-600: #059669;
-      --kc-rose-500: #ef4444;
-      --kc-slate-50: #f8fafc;
-      --kc-slate-100: #f1f5f9;
-      --kc-slate-200: #e2e8f0;
-      --kc-slate-300: #cbd5e1;
-      --kc-slate-600: #475569;
-      --kc-slate-700: #334155;
-      --kc-slate-800: #1e293b;
-      --kc-slate-900: #0f172a;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --card-soft: #f8fafc;
+      --border: #e2e8f0;
+      --navy: #09172e;
+      --accent: #ea580c;
+      --accent-soft: #ffedd5;
+      --gold: #b45309;
+      --gold-accent: #d4af37;
+      --green: #15803d;
+      --green-bg: #dcfce7;
+      --red: #dc2626;
+      --red-bg: #fee2e2;
+      --blue: #0284c7;
+      --blue-bg: #e0f2fe;
+      --text: #0f172a;
+      --muted: #64748b;
+      --radius: 14px;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      font-family: 'Plus Jakarta Sans', -apple-system, sans-serif;
-      background: #090e1a;
-      color: #e2e8f0;
-      height: 100vh;
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
     }
 
-    /* TOP HEADER */
-    .pos-header {
-      background: #060a14;
-      border-bottom: 1px solid #1e293b;
-      padding: 0.65rem 1.25rem;
+    /* PIN LOCK OVERLAY */
+    #pinOverlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(241, 245, 249, 0.96);
+      backdrop-filter: blur(12px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      padding: 1rem;
+    }
+    .pin-card {
+      width: 100%;
+      max-width: 380px;
+      background: #fff;
+      border: 1px solid #cbd5e1;
+      border-radius: 20px;
+      padding: 2rem 1.75rem;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(9, 23, 46, 0.14);
+    }
+    .pin-card h2 { font-family: 'Outfit', sans-serif; font-size: 1.4rem; color: var(--navy); margin-bottom: 0.35rem; }
+    .pin-card p { font-size: 0.84rem; color: var(--muted); margin-bottom: 1.25rem; }
+    .pin-dots { display: flex; justify-content: center; gap: 0.75rem; margin-bottom: 1.25rem; }
+    .pin-dot { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #cbd5e1; transition: all 0.15s; }
+    .pin-dot.filled { background: var(--accent); border-color: var(--accent); }
+    .pin-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; }
+    .pin-key {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      color: var(--navy);
+      font-size: 1.15rem;
+      font-weight: 700;
+      padding: 0.9rem 0;
+      border-radius: 12px;
+      cursor: pointer;
+    }
+    .pin-key:hover { background: var(--accent-soft); border-color: var(--accent); }
+    .pin-err { color: var(--red); font-size: 0.8rem; min-height: 1.2rem; margin-top: 0.7rem; font-weight: 600; }
+
+    /* HEADER */
+    .topbar {
+      background: #ffffff;
+      border-bottom: 1px solid var(--border);
+      padding: 0.8rem 1.25rem;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      flex-shrink: 0;
-      gap: 1rem;
+      flex-wrap: wrap;
+      gap: 0.85rem;
+      position: sticky;
+      top: 0;
+      z-index: 100;
     }
-    .pos-brand {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-    }
+    .brand { display: flex; align-items: center; gap: 0.75rem; }
     .brand-icon {
       width: 42px;
       height: 42px;
       border-radius: 12px;
       background: linear-gradient(135deg, #ea580c, #c2410c);
-      color: #ffffff;
+      color: #fff;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 1.4rem;
+      font-size: 1.3rem;
       font-weight: 800;
-      box-shadow: 0 4px 14px rgba(234, 88, 12, 0.4);
+      box-shadow: 0 4px 12px rgba(234, 88, 12, 0.3);
     }
-    .brand-text h1 {
-      font-size: 1.1rem;
-      font-weight: 800;
-      color: #ffffff;
-      line-height: 1.2;
-    }
-    .brand-text p {
-      font-size: 0.68rem;
-      color: #cbd5e1;
+    .brand h1 { font-family: 'Outfit', sans-serif; font-size: 1.2rem; color: var(--navy); line-height: 1.2; }
+    .brand span { font-size: 0.74rem; color: var(--muted); font-weight: 600; }
+
+    .nav-tabs { display: flex; align-items: center; flex-wrap: wrap; gap: 0.45rem; }
+    .tab-btn {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      color: #334155;
+      padding: 0.5rem 0.9rem;
+      border-radius: 999px;
+      font-size: 0.82rem;
       font-weight: 700;
-      letter-spacing: 0.05em;
-    }
-    .pos-top-actions {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      flex-wrap: wrap;
-    }
-    .pos-btn {
-      padding: 0.45rem 0.85rem;
-      border-radius: 8px;
-      font-size: 0.8rem;
-      font-weight: 700;
-      border: 1px solid #334155;
-      background: #1e293b;
-      color: #e2e8f0;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
-      gap: 0.4rem;
-      transition: all 0.2s ease;
-      text-decoration: none;
+      gap: 0.35rem;
+      transition: all 0.15s;
     }
-    .pos-btn:hover {
-      background: #334155;
-      color: #ffffff;
-      border-color: #475569;
-    }
-    .pos-btn.primary {
-      background: linear-gradient(135deg, #ea580c, #c2410c);
-      color: #ffffff;
-      border-color: transparent;
-      box-shadow: 0 2px 8px rgba(234, 88, 12, 0.35);
-    }
-    .pos-btn.primary:hover {
-      background: linear-gradient(135deg, #f97316, #ea580c);
-      box-shadow: 0 4px 12px rgba(234, 88, 12, 0.5);
-    }
-    .pos-btn.gold {
-      background: linear-gradient(135deg, #f59e0b, #d97706);
-      color: #ffffff;
-      border-color: transparent;
-      box-shadow: 0 2px 8px rgba(245, 158, 11, 0.35);
-    }
-    .pos-badge {
-      padding: 0.2rem 0.55rem;
-      border-radius: 6px;
-      font-size: 0.72rem;
+    .tab-btn:hover { background: #f1f5f9; border-color: #94a3b8; }
+    .tab-btn.active { background: var(--navy); color: #fff; border-color: var(--navy); }
+    .tab-btn.breakfast-btn { background: #fef3c7; border-color: #f59e0b; color: #92400e; }
+    .tab-btn.breakfast-btn:hover { background: #fde68a; }
+    .badge-count {
+      background: var(--red);
+      color: #fff;
+      font-size: 0.68rem;
+      padding: 0.1rem 0.45rem;
+      border-radius: 999px;
       font-weight: 800;
-      background: rgba(234, 88, 12, 0.18);
-      color: #fb923c;
-      border: 1px solid rgba(234, 88, 12, 0.4);
     }
 
     /* MAIN CONTAINER */
-    .pos-main {
-      display: flex;
-      flex: 1;
-      overflow: hidden;
-    }
+    .main-wrap { max-width: 1400px; margin: 0 auto; padding: 1.25rem; }
 
-    /* LEFT SIDE: CATEGORY & PRODUCT CATALOG */
-    .catalog-pane {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      border-right: 1px solid #1e293b;
-      overflow: hidden;
-      background: #090e1a;
-    }
-
-    .catalog-bar {
-      padding: 0.75rem 1.25rem;
-      background: #0d1527;
-      border-bottom: 1px solid #1e293b;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
-      flex-shrink: 0;
-    }
-
-    .cat-pills {
-      display: flex;
-      align-items: center;
-      gap: 0.4rem;
-      overflow-x: auto;
-      padding-bottom: 2px;
-    }
-    .cat-pill {
-      padding: 0.45rem 0.95rem;
-      border-radius: 999px;
-      font-size: 0.8rem;
-      font-weight: 700;
-      background: #1e293b;
-      color: #94a3b8;
-      border: 1px solid transparent;
-      cursor: pointer;
-      white-space: nowrap;
-      transition: all 0.2s ease;
-    }
-    .cat-pill:hover {
-      background: #334155;
-      color: #f1f5f9;
-    }
-    .cat-pill.active {
-      background: linear-gradient(135deg, #ea580c, #c2410c);
-      color: #ffffff;
-      box-shadow: 0 2px 8px rgba(234, 88, 12, 0.35);
-    }
-
-    .search-wrap {
-      position: relative;
-      min-width: 220px;
-    }
-    .search-wrap input {
-      width: 100%;
-      height: 38px;
-      background: #162032;
-      border: 1px solid #334155;
-      border-radius: 8px;
-      padding: 0 0.85rem 0 2rem;
-      color: #ffffff;
-      font-size: 0.85rem;
-      outline: none;
-    }
-    .search-wrap svg {
-      position: absolute;
-      left: 0.65rem;
-      top: 50%;
-      transform: translateY(-50%);
-      color: #64748b;
-      width: 14px;
-      height: 14px;
-    }
-
-    .products-grid-scroll {
-      flex: 1;
-      overflow-y: auto;
-      padding: 1.25rem;
-    }
-    .products-grid {
+    /* POS SPLIT LAYOUT */
+    .pos-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-      gap: 1rem;
+      grid-template-columns: 1fr 390px;
+      gap: 1.25rem;
+      align-items: start;
+    }
+    @media (max-width: 980px) {
+      .pos-grid { grid-template-columns: 1fr; }
     }
 
-    .food-card {
-      background: #0d1527;
-      border: 1px solid #1e293b;
-      border-radius: 12px;
-      padding: 1rem;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      cursor: pointer;
-      transition: all 0.2s ease;
-      position: relative;
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.15rem;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
     }
-    .food-card:hover {
-      border-color: #ea580c;
-      transform: translateY(-2px);
-      box-shadow: 0 8px 20px rgba(0,0,0,0.3);
+
+    /* MANUAL CUSTOM ORDER BAR */
+    .manual-bar {
+      background: linear-gradient(135deg, #fff7ed 0%, #ffffff 100%);
+      border: 1px solid #fed7aa;
+      border-radius: var(--radius);
+      padding: 0.9rem 1rem;
+      margin-bottom: 1rem;
     }
-    .food-card.out-of-stock {
-      opacity: 0.45;
-      cursor: not-allowed;
-    }
-    .food-cat-tag {
-      font-size: 0.68rem;
+    .manual-bar-title {
+      font-size: 0.78rem;
       font-weight: 800;
       text-transform: uppercase;
       letter-spacing: 0.05em;
-      color: #ea580c;
-      margin-bottom: 0.35rem;
-    }
-    .food-name {
-      font-size: 0.95rem;
-      font-weight: 800;
-      color: #ffffff;
-      margin-bottom: 0.65rem;
-      line-height: 1.35;
-      min-height: 2.6em;
-    }
-    .food-meta {
+      color: #c2410c;
+      margin-bottom: 0.55rem;
       display: flex;
-      align-items: center;
       justify-content: space-between;
-      margin-top: auto;
-      padding-top: 0.5rem;
-      border-top: 1px solid #162032;
-    }
-    .food-price {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 1.05rem;
-      font-weight: 800;
-      color: #f59e0b;
-    }
-    .stock-pill {
-      font-size: 0.72rem;
-      font-weight: 700;
-      padding: 0.2rem 0.5rem;
-      border-radius: 6px;
-      background: #162032;
-      color: #94a3b8;
-    }
-    .stock-pill.low {
-      background: rgba(239, 68, 68, 0.15);
-      color: #f87171;
-    }
-    .stock-pill.in-stock {
-      background: rgba(16, 185, 129, 0.15);
-      color: #34d399;
-    }
-
-    /* RIGHT SIDE: CART & CHECKOUT */
-    .cart-pane {
-      width: 380px;
-      background: #060a14;
-      display: flex;
-      flex-direction: column;
-      flex-shrink: 0;
-    }
-    .cart-head {
-      padding: 1rem 1.25rem;
-      border-bottom: 1px solid #1e293b;
-      display: flex;
       align-items: center;
-      justify-content: space-between;
-    }
-    .cart-head h2 {
-      font-size: 1.05rem;
-      font-weight: 800;
-      color: #ffffff;
-      display: flex;
-      align-items: center;
+      flex-wrap: wrap;
       gap: 0.5rem;
     }
-    .cart-clear {
-      font-size: 0.75rem;
-      color: #ef4444;
-      background: none;
+    .manual-form {
+      display: grid;
+      grid-template-columns: 2fr 1fr 80px auto;
+      gap: 0.5rem;
+    }
+    @media (max-width: 640px) {
+      .manual-form { grid-template-columns: 1fr 1fr; }
+    }
+
+    .input, .select {
+      width: 100%;
+      padding: 0.55rem 0.75rem;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      background: #ffffff;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.86rem;
+      font-weight: 500;
+    }
+    .input:focus, .select:focus { outline: none; border-color: var(--accent); }
+
+    .btn {
+      padding: 0.55rem 1rem;
+      border-radius: 10px;
       border: none;
-      cursor: pointer;
+      font-family: inherit;
+      font-size: 0.84rem;
       font-weight: 700;
-    }
-    .cart-clear:hover { text-decoration: underline; }
-
-    .cart-customer-bar {
-      padding: 0.85rem 1.25rem;
-      background: #0d1527;
-      border-bottom: 1px solid #1e293b;
-      display: flex;
-      flex-direction: column;
-      gap: 0.5rem;
-    }
-    .cart-field {
-      display: flex;
-      gap: 0.5rem;
-    }
-    .cart-field input, .cart-field select {
-      flex: 1;
-      height: 36px;
-      background: #162032;
-      border: 1px solid #334155;
-      border-radius: 6px;
-      padding: 0 0.65rem;
-      color: #ffffff;
-      font-size: 0.825rem;
-      outline: none;
-    }
-
-    .cart-items-scroll {
-      flex: 1;
-      overflow-y: auto;
-      padding: 0.85rem 1.25rem;
-    }
-    .cart-empty {
-      text-align: center;
-      padding: 3rem 1rem;
-      color: #64748b;
-      font-size: 0.875rem;
-    }
-    .cart-item {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.5rem;
-      padding: 0.65rem 0;
-      border-bottom: 1px solid #162032;
-    }
-    .cart-item-info {
-      flex: 1;
-    }
-    .cart-item-name {
-      font-size: 0.85rem;
-      font-weight: 700;
-      color: #ffffff;
-      margin-bottom: 0.2rem;
-    }
-    .cart-item-price {
-      font-size: 0.78rem;
-      color: #94a3b8;
-      font-family: 'JetBrains Mono', monospace;
-    }
-    .cart-qty-ctrl {
-      display: flex;
-      align-items: center;
-      gap: 0.35rem;
-    }
-    .qty-btn {
-      width: 26px;
-      height: 26px;
-      border-radius: 6px;
-      background: #1e293b;
-      border: 1px solid #334155;
-      color: #ffffff;
       cursor: pointer;
-      display: flex;
+      display: inline-flex;
       align-items: center;
       justify-content: center;
-      font-weight: 800;
-      font-size: 0.9rem;
+      gap: 0.35rem;
+      transition: all 0.15s;
     }
-    .qty-btn:hover { background: #334155; }
-    .cart-qty-val {
-      font-family: 'JetBrains Mono', monospace;
-      font-weight: 800;
-      font-size: 0.85rem;
-      width: 22px;
-      text-align: center;
-    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: #c2410c; }
+    .btn-navy { background: var(--navy); color: #fde047; }
+    .btn-navy:hover { opacity: 0.93; }
+    .btn-green { background: var(--green); color: #fff; }
+    .btn-green:hover { background: #166534; }
+    .btn-outline { background: #fff; border: 1px solid #cbd5e1; color: #334155; }
+    .btn-outline:hover { background: #f8fafc; }
+    .btn-danger { background: var(--red-bg); color: var(--red); }
+    .btn-sm { padding: 0.35rem 0.65rem; font-size: 0.76rem; border-radius: 8px; }
 
-    .cart-foot {
-      padding: 1rem 1.25rem;
-      background: #0d1527;
-      border-top: 1px solid #1e293b;
+    /* CATEGORY FILTER & MENU GRID */
+    .filter-row {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      margin-bottom: 0.9rem;
+      align-items: center;
+    }
+    .cat-pill {
+      padding: 0.4rem 0.8rem;
+      border-radius: 999px;
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      color: #475569;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .cat-pill.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+    .menu-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 0.75rem;
+    }
+    .dish-card {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 0.85rem;
+      cursor: pointer;
+      transition: all 0.15s;
       display: flex;
       flex-direction: column;
-      gap: 0.85rem;
-    }
-    .cart-total-row {
-      display: flex;
-      align-items: center;
       justify-content: space-between;
+      gap: 0.5rem;
     }
-    .cart-total-label {
-      font-size: 0.875rem;
-      font-weight: 700;
-      color: #94a3b8;
-    }
-    .cart-total-val {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 1.4rem;
-      font-weight: 900;
-      color: #f59e0b;
-    }
+    .dish-card:hover { border-color: var(--accent); box-shadow: 0 6px 16px rgba(234, 88, 12, 0.12); transform: translateY(-1px); }
+    .dish-cat { font-size: 0.68rem; text-transform: uppercase; font-weight: 700; color: var(--muted); letter-spacing: 0.04em; }
+    .dish-name { font-size: 0.88rem; font-weight: 700; color: var(--navy); line-height: 1.3; }
+    .dish-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 0.25rem; }
+    .dish-price { font-family: 'Outfit', sans-serif; font-size: 0.98rem; font-weight: 800; color: var(--accent); }
+    .dish-stock { font-size: 0.7rem; font-weight: 700; padding: 0.12rem 0.45rem; border-radius: 999px; background: #f1f5f9; color: #475569; }
+    .dish-stock.low { background: var(--red-bg); color: var(--red); }
 
-    .payment-grid {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
+    /* CART PANEL */
+    .cart-panel { position: sticky; top: 82px; }
+    .cart-items { max-height: 310px; overflow-y: auto; display: flex; flex-direction: column; gap: 0.55rem; margin: 0.85rem 0; }
+    .cart-row {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 0.6rem 0.7rem;
+      display: flex;
+      flex-direction: column;
       gap: 0.4rem;
     }
-    .pay-btn {
-      padding: 0.5rem 0.25rem;
+    .cart-row-top { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+    .cart-row-name { font-size: 0.84rem; font-weight: 700; color: var(--navy); }
+    .cart-row-controls { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+    .qty-box { display: inline-flex; align-items: center; gap: 0.35rem; }
+    .qty-btn { width: 26px; height: 26px; border-radius: 6px; border: 1px solid #cbd5e1; background: #fff; font-weight: 800; cursor: pointer; }
+    .cart-price-input {
+      width: 92px;
+      padding: 0.25rem 0.45rem;
+      border: 1px solid #cbd5e1;
       border-radius: 6px;
-      background: #162032;
-      border: 1px solid #334155;
-      color: #cbd5e1;
-      font-size: 0.75rem;
+      font-size: 0.8rem;
       font-weight: 700;
-      cursor: pointer;
-      text-align: center;
-      transition: all 0.2s ease;
-    }
-    .pay-btn.active {
-      background: #ea580c;
-      color: #ffffff;
-      border-color: #ea580c;
+      color: var(--navy);
+      text-align: right;
     }
 
-    .btn-checkout {
-      width: 100%;
-      height: 48px;
-      border-radius: 10px;
-      background: linear-gradient(135deg, #ea580c 0%, #c2410c 100%);
-      color: #ffffff;
-      font-size: 0.95rem;
-      font-weight: 800;
-      border: none;
-      cursor: pointer;
-      box-shadow: 0 4px 14px rgba(234, 88, 12, 0.4);
+    .cart-total-box {
+      background: var(--navy);
+      color: #fff;
+      border-radius: 12px;
+      padding: 0.85rem 1rem;
       display: flex;
+      justify-content: space-between;
       align-items: center;
-      justify-content: center;
-      gap: 0.5rem;
-      transition: all 0.2s ease;
+      margin: 0.85rem 0;
     }
-    .btn-checkout:hover {
-      background: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
-      transform: translateY(-1px);
-    }
-    .btn-checkout:disabled {
-      opacity: 0.4;
-      cursor: not-allowed;
-      transform: none;
-    }
+    .cart-total-box span { font-size: 0.82rem; color: #cbd5e1; font-weight: 600; }
+    .cart-total-box strong { font-family: 'Outfit', sans-serif; font-size: 1.45rem; color: #fde047; }
 
-    /* MODAL SYSTEM */
-    .pos-modal-overlay {
+    .form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.55rem; margin-bottom: 0.55rem; }
+    .field-label { display: block; font-size: 0.72rem; font-weight: 700; color: #475569; margin-bottom: 0.25rem; text-transform: uppercase; }
+
+    /* TABLES */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.83rem; }
+    th, td { text-align: left; padding: 0.6rem 0.55rem; border-bottom: 1px solid var(--border); }
+    th { background: #f8fafc; color: #475569; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 700; }
+    .pill { display: inline-block; padding: 0.18rem 0.55rem; border-radius: 999px; font-size: 0.72rem; font-weight: 700; }
+    .pill-ok { background: var(--green-bg); color: var(--green); }
+    .pill-low { background: var(--red-bg); color: var(--red); }
+    .pill-comp { background: #fef3c7; color: #92400e; }
+
+    /* KPI STRIP */
+    .kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 0.9rem;
+      margin-bottom: 1.25rem;
+    }
+    .kpi-box {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1rem;
+    }
+    .kpi-box.gold { background: linear-gradient(145deg, #fffbeb, #ffffff); border-color: rgba(212, 175, 55, 0.7); }
+    .kpi-box .lbl { font-size: 0.72rem; text-transform: uppercase; font-weight: 700; color: var(--muted); }
+    .kpi-box .val { font-family: 'Outfit', sans-serif; font-size: 1.55rem; font-weight: 800; color: var(--navy); margin-top: 0.25rem; }
+    .kpi-box .sub { font-size: 0.76rem; color: #475569; margin-top: 0.2rem; }
+
+    /* MODAL */
+    .modal-bg {
       position: fixed;
       inset: 0;
-      background: rgba(4, 9, 20, 0.85);
-      backdrop-filter: blur(8px);
-      z-index: 999;
+      background: rgba(9, 23, 46, 0.55);
+      backdrop-filter: blur(4px);
       display: none;
       align-items: center;
       justify-content: center;
-      padding: 1.5rem;
+      z-index: 2000;
+      padding: 1rem;
     }
-    .pos-modal-overlay.open {
-      display: flex;
-    }
-    .pos-modal {
-      background: #0d1527;
-      border: 1px solid #1e293b;
+    .modal-bg.open { display: flex; }
+    .modal-box {
+      background: #fff;
       border-radius: 16px;
       width: 100%;
-      max-width: 520px;
-      max-height: 90vh;
-      display: flex;
-      flex-direction: column;
-      box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5);
-      overflow: hidden;
-    }
-    .pos-modal.wide { max-width: 900px; }
-    .pos-modal.extra-wide { max-width: 1100px; }
-    .modal-head {
-      padding: 1rem 1.5rem;
-      border-bottom: 1px solid #1e293b;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      background: #060a14;
-    }
-    .modal-head h3 { font-size: 1.15rem; font-weight: 800; color: #ffffff; }
-    .modal-close {
-      background: none;
-      border: none;
-      color: #94a3b8;
-      font-size: 1.5rem;
-      cursor: pointer;
-    }
-    .modal-close:hover { color: #ffffff; }
-    .modal-body {
+      max-width: 480px;
       padding: 1.5rem;
+      box-shadow: 0 25px 60px rgba(9, 23, 46, 0.25);
+      max-height: 92vh;
       overflow-y: auto;
-      flex: 1;
     }
-    .modal-foot {
-      padding: 1rem 1.5rem;
-      border-top: 1px solid #1e293b;
+    .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; padding-bottom: 0.65rem; border-bottom: 1px solid var(--border); }
+    .modal-head h3 { font-family: 'Outfit', sans-serif; font-size: 1.15rem; color: var(--navy); }
+    .modal-close { background: none; border: none; font-size: 1.4rem; cursor: pointer; color: var(--muted); }
+
+    /* PRINTABLE REPORT PAPER */
+    .report-paper {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 16px;
+      padding: 2rem;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
+    }
+    .report-letterhead {
       display: flex;
-      align-items: center;
-      justify-content: flex-end;
-      gap: 0.75rem;
-      background: #060a14;
+      justify-content: space-between;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 1rem;
+      border-bottom: 2px solid var(--navy);
+      padding-bottom: 1.1rem;
+      margin-bottom: 1.4rem;
     }
-
-    /* FORM STYLES */
-    .form-group {
-      margin-bottom: 1rem;
-    }
-    .form-group label {
-      display: block;
-      font-size: 0.78rem;
-      font-weight: 700;
-      color: #cbd5e1;
-      margin-bottom: 0.35rem;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-    }
-    .form-control {
-      width: 100%;
-      height: 44px;
-      border-radius: 8px;
-      background: #162032;
-      border: 1px solid #334155;
-      padding: 0 0.85rem;
-      color: #ffffff;
-      font-size: 0.9rem;
-      outline: none;
-    }
-    .form-control:focus {
-      border-color: #ea580c;
-      box-shadow: 0 0 0 2px rgba(234, 88, 12, 0.2);
-    }
-
-    /* RESTOCK SELECTION DESIGN */
-    .restock-action-grid {
+    .report-section { margin-top: 1.5rem; padding-top: 1.1rem; border-top: 1px solid var(--border); break-inside: avoid; }
+    .report-section h3 { font-family: 'Outfit', sans-serif; font-size: 1.05rem; color: var(--navy); margin-bottom: 0.75rem; }
+    .signoff-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 0.75rem;
-      margin-bottom: 1.25rem;
+      gap: 1.5rem;
+      margin-top: 2rem;
+      padding-top: 1.25rem;
+      border-top: 2px dashed #cbd5e1;
+      break-inside: avoid;
     }
-    .restock-action-card {
-      padding: 0.85rem 0.5rem;
+    .signoff-line { border-bottom: 1px solid #64748b; height: 30px; margin-bottom: 0.35rem; }
+
+    /* TOAST */
+    #toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: var(--navy);
+      color: #fff;
+      padding: 0.75rem 1.15rem;
       border-radius: 10px;
-      border: 2px solid #1e293b;
-      background: #162032;
-      text-align: center;
-      cursor: pointer;
-      transition: all 0.2s ease;
-    }
-    .restock-action-card.active {
-      border-color: #ea580c;
-      background: rgba(234, 88, 12, 0.15);
-      color: #ffffff;
-    }
-    .restock-action-card h4 {
       font-size: 0.85rem;
-      font-weight: 800;
-      margin-bottom: 0.2rem;
-    }
-    .restock-action-card p {
-      font-size: 0.7rem;
-      color: #94a3b8;
+      font-weight: 600;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
+      display: none;
+      z-index: 99999;
     }
 
-    /* TABLE STYLES */
-    .pos-table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 0.825rem;
-    }
-    .pos-table th {
-      background: #060a14;
-      padding: 0.65rem 0.85rem;
-      text-align: left;
-      font-weight: 800;
-      color: #cbd5e1;
-      border-bottom: 2px solid #1e293b;
-    }
-    .pos-table td {
-      padding: 0.65rem 0.85rem;
-      border-bottom: 1px solid #162032;
-      color: #cbd5e1;
-    }
-    .pos-table tr:hover td {
-      background: rgba(255, 255, 255, 0.02);
-    }
-
-    /* PRINT RECEIPT DOCKET */
+    @page { size: A4; margin: 10mm; }
     @media print {
-      body * { visibility: hidden; }
-      #kitchenReceiptDocket, #kitchenReceiptDocket * { visibility: visible; }
-      #kitchenReceiptDocket {
-        position: absolute;
-        left: 0;
-        top: 0;
-        width: 100%;
-        color: #000;
-        background: #fff;
-      }
-    }
-
-    @media (max-width: 960px) {
-      html, body { height: auto; min-height: 100vh; overflow-x: hidden; overflow-y: auto; }
-      .pos-header { flex-direction: column; align-items: stretch; padding: 0.75rem 1rem; }
-      .pos-brand { flex-wrap: wrap; }
-      .pos-top-actions { justify-content: flex-start; }
-      .pos-main { flex-direction: column; overflow: visible; height: auto; }
-      .catalog-pane { min-height: 55vh; max-height: 65vh; border-right: none; border-bottom: 1px solid #1e293b; }
-      .cart-pane { width: 100%; max-height: none; }
-    }
-    @media (max-width: 640px) {
-      .restock-action-grid, .payment-grid { grid-template-columns: repeat(2, 1fr) !important; }
-      .cart-field { flex-direction: column; }
+      body { background: #fff !important; }
+      .no-print, .topbar, #pinOverlay, .modal-bg, #toast { display: none !important; }
+      .main-wrap { max-width: 100%; padding: 0; }
+      .report-paper { border: none !important; box-shadow: none !important; padding: 0 !important; }
     }
   </style>
 </head>
 <body>
 
-  <!-- ==============================================================
-       TOP HEADER — Brand, Shift & Navigation Actions
-       ============================================================== -->
-  <header class="pos-header">
-    <div class="pos-brand">
-      <div class="brand-icon">👨‍🍳</div>
-      <div class="brand-text">
-        <h1>KELVIN CAMEO KITCHEN &bull; FOOD POS</h1>
-        <p>RC: 1513032 &bull; RESTAURANT &bull; PORTION INVENTORY ENGINE</p>
+  <!-- PIN GATE -->
+  <div id="pinOverlay">
+    <div class="pin-card">
+      <h2>🍳 Kitchen Cashier &amp; Store</h2>
+      <p>Enter Cashier / Manager PIN to open Kitchen Dashboard</p>
+      <div class="pin-dots" id="pinDots">
+        <div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div>
       </div>
-      <span class="pos-badge" id="activeShiftBadge">KSHIFT-ACTIVE</span>
+      <div class="pin-pad">
+        <button type="button" class="pin-key" data-digit="1">1</button>
+        <button type="button" class="pin-key" data-digit="2">2</button>
+        <button type="button" class="pin-key" data-digit="3">3</button>
+        <button type="button" class="pin-key" data-digit="4">4</button>
+        <button type="button" class="pin-key" data-digit="5">5</button>
+        <button type="button" class="pin-key" data-digit="6">6</button>
+        <button type="button" class="pin-key" data-digit="7">7</button>
+        <button type="button" class="pin-key" data-digit="8">8</button>
+        <button type="button" class="pin-key" data-digit="9">9</button>
+        <button type="button" class="pin-key" id="pinClear" style="font-size:0.8rem;">CLEAR</button>
+        <button type="button" class="pin-key" data-digit="0">0</button>
+        <button type="button" class="pin-key" id="pinBack">⌫</button>
+      </div>
+      <div class="pin-err" id="pinErr"></div>
+    </div>
+  </div>
+
+  <!-- TOP NAVIGATION -->
+  <header class="topbar no-print">
+    <div class="brand">
+      <div class="brand-icon">🍳</div>
+      <div>
+        <h1>Kelvin Cameo Kitchen POS</h1>
+        <span id="roleLabel">Cashier &amp; Store Management &bull; RC 1513032</span>
+      </div>
     </div>
 
-    <div class="pos-top-actions">
-      <button type="button" class="pos-btn" onclick="openMonthlyReportModal()">
-        📊 Monthly Audit
-      </button>
-      <button type="button" class="pos-btn" onclick="openShiftModal()">
-        🔄 Shift Handover
-      </button>
-      <button type="button" class="pos-btn" onclick="openLedgerModal()">
-        📋 Daily Sheet
-      </button>
-      <button type="button" class="pos-btn" onclick="openOrdersModal()">
-        🧾 Food Orders (<span id="todayOrderCount">0</span>)
-      </button>
-      <button type="button" class="pos-btn primary" onclick="openRestockModal()">
-        📦 Restock Food
-      </button>
-      <button type="button" class="pos-btn" id="addDishBtn" onclick="openAddDishModal()" style="display:none;">
-        ➕ Add Dish
-      </button>
-      <button type="button" class="pos-btn gold" id="adminUnlockBtn" onclick="openAdminUnlockModal()">
-        🔒 Unlock Admin
-      </button>
-      <a href="<?php echo home_url('/bar/'); ?>" class="pos-btn" title="Switch to Bar POS">
-        🍸 Bar POS
-      </a>
-      <a href="<?php echo home_url('/reception/'); ?>" class="pos-btn" title="Reception Dashboard">
-        🔑 Reception
-      </a>
-      <a href="<?php echo esc_url($site_home); ?>" class="pos-btn" title="Back to Conglomerate Home">
-        🏠 Home
-      </a>
+    <div class="nav-tabs">
+      <button type="button" class="tab-btn active" data-tab="pos">🍽️ POS &amp; Orders</button>
+      <button type="button" class="tab-btn breakfast-btn" id="btnOpenBreakfastModal">☕ Free Breakfast</button>
+      <button type="button" class="tab-btn" data-tab="menu">✏️ Menu &amp; Prices</button>
+      <button type="button" class="tab-btn" data-tab="rawstock">🔒 Private Raw Stock <span class="badge-count" id="navLowStockBadge" style="display:none;">0</span></button>
+      <button type="button" class="tab-btn" data-tab="report">📄 Monthly Report</button>
+      <a href="<?php echo esc_url(home_url('/metrics/')); ?>" class="tab-btn" style="text-decoration:none; background:#e0f2fe; border-color:#bae6fd; color:#0369a1;">📊 Metrics</a>
     </div>
   </header>
 
-  <!-- ==============================================================
-       MAIN WORKSPACE — Left Catalog + Right Cart
-       ============================================================== -->
-  <main class="pos-main">
-    
-    <!-- CATALOG PANE -->
-    <section class="catalog-pane">
-      <div class="catalog-bar">
-        <div class="cat-pills" id="categoryPills">
-          <button type="button" class="cat-pill active" data-cat="all">🍽️ All Menu Items</button>
-          <button type="button" class="cat-pill" data-cat="grills">🍖 Grills &amp; Proteins</button>
-          <button type="button" class="cat-pill" data-cat="mains">🍚 Rice &amp; Mains</button>
-          <button type="button" class="cat-pill" data-cat="soups">🍲 Soups &amp; Swallows</button>
-          <button type="button" class="cat-pill" data-cat="breakfast">🍳 Breakfast &amp; Bites</button>
-          <button type="button" class="cat-pill" data-cat="sides">🍟 Sides &amp; Extras</button>
+  <main class="main-wrap">
+
+    <!-- ==================================================================
+         TAB 1: POS & MANUAL ORDERS
+         ================================================================== -->
+    <section id="tab-pos">
+      <div class="pos-grid">
+        <!-- LEFT: Manual Order Bar + Menu Grid -->
+        <div>
+          <!-- Quick Manual Custom Order Bar -->
+          <div class="manual-bar">
+            <div class="manual-bar-title">
+              <span>⚡ Quick Manual / Custom Order (Set Any Food Name &amp; Price)</span>
+              <span style="font-size:0.72rem; color:#64748b; font-weight:600;">Add directly into current order cart</span>
+            </div>
+            <div class="manual-form">
+              <input type="text" id="manualItemName" class="input" placeholder="e.g. Special Catfish & Yam / Custom Plate">
+              <input type="number" id="manualItemPrice" class="input" placeholder="Price (₦)" min="0" step="100">
+              <input type="number" id="manualItemQty" class="input" value="1" min="1">
+              <button type="button" class="btn btn-primary" id="btnAddManualItem">+ Add</button>
+            </div>
+          </div>
+
+          <!-- Search & Category Filter -->
+          <div class="card">
+            <div class="filter-row">
+              <input type="text" id="menuSearchInput" class="input" placeholder="🔍 Search dishes or foodstuffs..." style="max-width:260px;">
+              <button type="button" class="cat-pill active" data-cat="all">All</button>
+              <button type="button" class="cat-pill" data-cat="grills">Grills &amp; Proteins</button>
+              <button type="button" class="cat-pill" data-cat="mains">Rice &amp; Mains</button>
+              <button type="button" class="cat-pill" data-cat="soups">Soups &amp; Swallows</button>
+              <button type="button" class="cat-pill" data-cat="breakfast">Breakfast</button>
+              <button type="button" class="cat-pill" data-cat="sides">Sides &amp; Extras</button>
+            </div>
+
+            <div class="menu-grid" id="posMenuGrid">
+              <div style="color:var(--muted); font-size:0.85rem;">Loading kitchen menu...</div>
+            </div>
+          </div>
         </div>
-        <div class="search-wrap">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-          <input type="text" id="foodSearchInput" placeholder="Search dishes (e.g. Catfish, Egusi, Jollof)...">
+
+        <!-- RIGHT: Cashier Cart -->
+        <aside class="card cart-panel">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <h3 style="font-family:'Outfit',sans-serif; font-size:1.1rem; color:var(--navy);">🧾 Current Order Cart</h3>
+            <button type="button" class="btn btn-outline btn-sm" id="btnClearCart">Clear</button>
+          </div>
+
+          <div class="cart-items" id="cartItemsList">
+            <div style="text-align:center; padding:1.5rem 0.5rem; color:var(--muted); font-size:0.84rem;">
+              Tap any dish on the left or add a manual custom item above.
+            </div>
+          </div>
+
+          <div class="cart-total-box">
+            <span>Order Total (<em id="cartCountLbl">0 items</em>)</span>
+            <strong id="cartTotalDisplay">₦0</strong>
+          </div>
+
+          <div class="form-grid-2">
+            <div>
+              <label class="field-label">Guest / Customer</label>
+              <input type="text" id="orderCustomer" class="input" placeholder="Walk-in Guest">
+            </div>
+            <div>
+              <label class="field-label">Room / Table No.</label>
+              <input type="text" id="orderRoom" class="input" placeholder="e.g. Room 405 / T3">
+            </div>
+          </div>
+
+          <div class="form-grid-2">
+            <div>
+              <label class="field-label">Payment Method</label>
+              <select id="orderPaymentMethod" class="select">
+                <option value="pos">💳 POS Card</option>
+                <option value="cash">💵 Cash</option>
+                <option value="transfer">🏦 Bank Transfer</option>
+                <option value="room">🛏️ Charge to Room</option>
+                <option value="complimentary">☕ Free Complimentary (₦0)</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-label">Cashier Name</label>
+              <input type="text" id="orderStaffName" class="input" value="Kitchen Cashier">
+            </div>
+          </div>
+
+          <button type="button" class="btn btn-green" id="btnSubmitOrder" style="width:100%; padding:0.8rem; font-size:0.95rem; margin-top:0.35rem;">
+            ✅ Complete Order &amp; Issue Receipt
+          </button>
+
+          <!-- Today's Quick Stats -->
+          <div style="margin-top:1rem; padding-top:0.85rem; border-top:1px solid var(--border); display:grid; grid-template-columns:1fr 1fr; gap:0.5rem; font-size:0.78rem;">
+            <div style="background:#f8fafc; padding:0.55rem; border-radius:8px;">
+              <div style="color:var(--muted);">Shift Sales</div>
+              <strong id="shiftSalesMini" style="color:var(--navy); font-size:0.95rem;">₦0</strong>
+            </div>
+            <div style="background:#f8fafc; padding:0.55rem; border-radius:8px;">
+              <div style="color:var(--muted);">Orders Today</div>
+              <strong id="shiftOrdersMini" style="color:var(--navy); font-size:0.95rem;">0</strong>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         TAB 2: MENU & PRICE EDITOR (Add Foodstuffs & Edit Prices)
+         ================================================================== -->
+    <section id="tab-menu" style="display:none;">
+      <div class="card" style="margin-bottom:1.15rem;">
+        <h3 style="font-family:'Outfit',sans-serif; font-size:1.1rem; color:var(--navy); margin-bottom:0.85rem;">➕ Add New Foodstuff / Menu Dish</h3>
+        <div style="display:grid; grid-template-columns:2fr 1.2fr 1fr 1fr auto; gap:0.6rem; align-items:end;">
+          <div>
+            <label class="field-label">Food / Dish Name *</label>
+            <input type="text" id="newFoodName" class="input" placeholder="e.g. Grilled Tilapia & Chips">
+          </div>
+          <div>
+            <label class="field-label">Category</label>
+            <select id="newFoodCat" class="select">
+              <option value="grills">Grills &amp; Proteins</option>
+              <option value="mains">Rice &amp; Mains</option>
+              <option value="soups">Soups &amp; Swallows</option>
+              <option value="breakfast">Breakfast</option>
+              <option value="sides">Sides &amp; Extras</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label">Price (₦) *</label>
+            <input type="number" id="newFoodPrice" class="input" placeholder="4500" min="0" step="100">
+          </div>
+          <div>
+            <label class="field-label">Opening Portions</label>
+            <input type="number" id="newFoodStock" class="input" value="20" min="0">
+          </div>
+          <button type="button" class="btn btn-primary" id="btnAddNewFood">+ Save Dish</button>
         </div>
       </div>
 
-      <div class="products-grid-scroll">
-        <div class="products-grid" id="foodProductsGrid">
-          <!-- Populated dynamically via JS -->
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem; margin-bottom:0.85rem;">
+          <h3 style="font-family:'Outfit',sans-serif; font-size:1.1rem; color:var(--navy);">✏️ Edit Menu Prices &amp; Portions</h3>
+          <input type="text" id="editMenuSearch" class="input" placeholder="Search menu item to edit..." style="max-width:260px;">
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Dish / Foodstuff Name</th>
+                <th>Category</th>
+                <th>Price (₦)</th>
+                <th>Portions Available</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="editMenuTableBody">
+              <tr><td colspan="5">Loading menu...</td></tr>
+            </tbody>
+          </table>
         </div>
       </div>
     </section>
 
-    <!-- CART & CHECKOUT PANE -->
-    <aside class="cart-pane">
-      <div class="cart-head">
-        <h2>🧾 Kitchen Order Docket</h2>
-        <button type="button" class="cart-clear" onclick="clearCart()">Clear All</button>
-      </div>
-
-      <div class="cart-customer-bar">
-        <div class="cart-field">
-          <input type="text" id="guestNameInput" placeholder="Guest Name (e.g. Alh. Danladi)">
-          <input type="text" id="chefNameInput" placeholder="Chef Name" value="Chef on Duty">
-        </div>
-        <div class="cart-field">
-          <select id="tableRoomSelect">
-            <option value="Restaurant Table 1">Restaurant Table 1</option>
-            <option value="Restaurant Table 2">Restaurant Table 2</option>
-            <option value="Restaurant Table 3">Restaurant Table 3</option>
-            <option value="VIP Poolside Lounge">VIP Poolside Lounge</option>
-            <option value="Bush Bar Terrace">Bush Bar Terrace</option>
-            <option value="Room Delivery (Room 101)">Room Delivery (Room 101)</option>
-            <option value="Room Delivery (Room 102)">Room Delivery (Room 102)</option>
-            <option value="Room Delivery (Room 201)">Room Delivery (Room 201)</option>
-            <option value="Room Delivery (Room 202)">Room Delivery (Room 202)</option>
-            <option value="Room Delivery (Deluxe UK)">Room Delivery (Deluxe UK)</option>
-            <option value="Room Delivery (Love Night)">Room Delivery (Love Night)</option>
-            <option value="Room Delivery (Golden Nest)">Room Delivery (Golden Nest)</option>
-            <option value="Room Delivery (Executive Suite)">Room Delivery (Executive Suite)</option>
-            <option value="Room Delivery (Apartment 3-Bed)">Room Delivery (Apartment 3-Bed)</option>
-            <option value="Takeaway Pack">Takeaway Pack</option>
-          </select>
+    <!-- ==================================================================
+         TAB 3: PRIVATE KITCHEN RAW STOCKS & LOW STOCK STORE
+         ================================================================== -->
+    <section id="tab-rawstock" style="display:none;">
+      <!-- Private Lock Banner -->
+      <div id="rawStockLockCard" class="card" style="text-align:center; padding:2.5rem 1.5rem;">
+        <div style="font-size:2.4rem; margin-bottom:0.5rem;">🔒</div>
+        <h3 style="font-family:'Outfit',sans-serif; font-size:1.25rem; color:var(--navy); margin-bottom:0.4rem;">Private Kitchen Raw Stock &amp; Store Inventory</h3>
+        <p style="color:var(--muted); font-size:0.88rem; max-width:460px; margin:0 auto 1.25rem;">
+          This section contains private kitchen raw foodstuffs, store quantities, low-stock thresholds, and unit costs. Click below to unlock for storekeeping.
+        </p>
+        <div style="display:inline-flex; gap:0.5rem; align-items:center; flex-wrap:wrap; justify-content:center;">
+          <input type="password" id="rawStorePinInput" class="input" placeholder="Enter PIN (5957 / 1122)" style="width:190px; text-align:center; font-weight:700;" maxlength="4">
+          <button type="button" class="btn btn-navy" id="btnUnlockRawStore">🔓 Unlock Private Store</button>
         </div>
       </div>
 
-      <div class="cart-items-scroll" id="cartItemsList">
-        <div class="cart-empty">
-          <p>No dishes in docket.</p>
-          <p style="font-size:0.75rem; margin-top:0.35rem;">Click any food item from the menu to add.</p>
+      <!-- Unlocked Private Raw Stock Content -->
+      <div id="rawStockContent" style="display:none;">
+        <div class="kpi-strip">
+          <div class="kpi-box">
+            <div class="lbl">Total Raw Stock Items</div>
+            <div class="val" id="rawKpiTotal">0</div>
+            <div class="sub">Tracked ingredients &amp; supplies</div>
+          </div>
+          <div class="kpi-box" style="border-color:#fca5a5; background:#fef2f2;">
+            <div class="lbl" style="color:var(--red);">⚠️ Low Stock Alerts</div>
+            <div class="val" id="rawKpiLow" style="color:var(--red);">0</div>
+            <div class="sub">Items at or below reorder level</div>
+          </div>
+          <div class="kpi-box gold">
+            <div class="lbl">Estimated Store Value</div>
+            <div class="val" id="rawKpiValue">₦0</div>
+            <div class="sub">Current stock × unit cost</div>
+          </div>
+        </div>
+
+        <!-- Add Raw Stock Item -->
+        <div class="card" style="margin-bottom:1.15rem;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem;">
+            <h3 style="font-family:'Outfit',sans-serif; font-size:1.05rem; color:var(--navy);">➕ Add Kitchen Raw Stock Item</h3>
+            <button type="button" class="btn btn-outline btn-sm" id="btnLockRawStore">🔒 Lock Store</button>
+          </div>
+          <div style="display:grid; grid-template-columns:2fr 1.2fr 0.8fr 0.8fr 0.9fr 1fr auto; gap:0.5rem; align-items:end;">
+            <div>
+              <label class="field-label">Raw Ingredient / Item *</label>
+              <input type="text" id="rawName" class="input" placeholder="e.g. Basmati Rice / Cooking Oil">
+            </div>
+            <div>
+              <label class="field-label">Category</label>
+              <select id="rawCat" class="select">
+                <option value="Grains & Staples">Grains &amp; Staples</option>
+                <option value="Proteins & Meat">Proteins &amp; Meat</option>
+                <option value="Oils & Condiments">Oils &amp; Condiments</option>
+                <option value="Produce & Veggies">Produce &amp; Veggies</option>
+                <option value="Breakfast Supplies">Breakfast Supplies</option>
+                <option value="Gas & Utilities">Gas &amp; Utilities</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-label">Unit</label>
+              <input type="text" id="rawUnit" class="input" value="kg" placeholder="kg/bags/pcs">
+            </div>
+            <div>
+              <label class="field-label">Available Qty</label>
+              <input type="number" id="rawQty" class="input" value="10" min="0" step="0.5">
+            </div>
+            <div>
+              <label class="field-label">Low Alert ≤</label>
+              <input type="number" id="rawMin" class="input" value="3" min="0" step="0.5">
+            </div>
+            <div>
+              <label class="field-label">Unit Cost (₦)</label>
+              <input type="number" id="rawCost" class="input" value="0" min="0" step="100">
+            </div>
+            <button type="button" class="btn btn-primary" id="btnAddRawStock">+ Add</button>
+          </div>
+        </div>
+
+        <!-- Raw Stock Table -->
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.65rem; margin-bottom:0.85rem;">
+            <div style="display:flex; gap:0.45rem; flex-wrap:wrap;">
+              <button type="button" class="cat-pill active" data-rawfilter="all">All Raw Stocks</button>
+              <button type="button" class="cat-pill" data-rawfilter="low" style="border-color:#fca5a5; color:var(--red);">⚠️ Low Stocks Only</button>
+            </div>
+            <input type="text" id="rawSearchInput" class="input" placeholder="Search raw stock..." style="max-width:240px;">
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Raw Stock Item</th>
+                  <th>Category</th>
+                  <th>Available Qty</th>
+                  <th>Low Alert</th>
+                  <th>Status</th>
+                  <th>Quick Restock / Usage</th>
+                  <th>Manage</th>
+                </tr>
+              </thead>
+              <tbody id="rawStockTableBody">
+                <tr><td colspan="7">Loading raw stocks...</td></tr>
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
+    </section>
 
-      <div class="cart-foot">
-        <div class="cart-total-row">
-          <span class="cart-total-label">Total Amount:</span>
-          <span class="cart-total-val" id="cartTotalVal">₦0</span>
+    <!-- ==================================================================
+         TAB 4: PRINTABLE MONTHLY KITCHEN REPORT
+         ================================================================== -->
+    <section id="tab-report" style="display:none;">
+      <div class="card no-print" style="margin-bottom:1.15rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem;">
+        <div style="display:flex; align-items:center; gap:0.6rem; flex-wrap:wrap;">
+          <label for="kitchenReportMonth" style="font-size:0.82rem; font-weight:700; color:#475569;">Select Month:</label>
+          <input type="month" id="kitchenReportMonth" class="input" style="width:175px;" value="<?php echo esc_attr(current_time('Y-m')); ?>">
+          <button type="button" class="btn btn-outline" id="btnLoadMonthlyReport">↻ Load Report</button>
         </div>
-
-        <div class="payment-grid" id="paymentMethodGrid">
-          <button type="button" class="pay-btn active" data-method="pos">💳 POS</button>
-          <button type="button" class="pay-btn" data-method="cash">💵 Cash</button>
-          <button type="button" class="pay-btn" data-method="transfer">📱 Transfer</button>
-          <button type="button" class="pay-btn" data-method="room">🏨 Room</button>
-        </div>
-
-        <button type="button" class="btn-checkout" id="checkoutBtn" onclick="submitFoodOrder()" disabled>
-          <span>🍳 Place Order &amp; Print Docket</span>
-        </button>
+        <button type="button" class="btn btn-navy" id="btnPrintKitchenReport">🖨️ Print / Save PDF</button>
       </div>
-    </aside>
+
+      <div class="report-paper">
+        <div class="report-letterhead">
+          <div style="display:flex; align-items:center; gap:0.85rem;">
+            <img src="<?php echo esc_url($theme_uri . '/assets/icons/metrics-192.png'); ?>" alt="Kelvin Cameo" style="width:52px; height:52px; border-radius:12px; border:2px solid var(--gold-accent);">
+            <div>
+              <h2 style="font-family:'Outfit',sans-serif; font-size:1.3rem; color:var(--navy);">KELVIN CAMEO RESORT HOTEL &amp; SUITES</h2>
+              <p style="font-size:0.76rem; color:var(--muted); margin-top:2px;">RC: 1513032 &bull; Kitchen &amp; Restaurant Monthly Financial &amp; Store Report<br>Opposite Technical, Kwamba &amp; Oyus, Suleja, Niger State</p>
+            </div>
+          </div>
+          <div style="text-align:right;">
+            <div style="font-family:'Outfit',sans-serif; font-size:1.05rem; font-weight:800; color:var(--accent); text-transform:uppercase;">Kitchen Monthly Report</div>
+            <div id="repMonthTitle" style="font-size:1rem; font-weight:700; color:var(--navy);">-</div>
+            <div id="repGenDate" style="font-size:0.74rem; color:var(--muted);">Generated: -</div>
+          </div>
+        </div>
+
+        <div class="kpi-strip">
+          <div class="kpi-box gold">
+            <div class="lbl">Paid Kitchen Revenue</div>
+            <div class="val" id="repPaidRev">₦0</div>
+            <div class="sub" id="repPaidOrders">0 paid orders</div>
+          </div>
+          <div class="kpi-box">
+            <div class="lbl">Meals / Portions Sold</div>
+            <div class="val" id="repPaidItems">0</div>
+            <div class="sub" id="repAvgOrder">Avg Order: ₦0</div>
+          </div>
+          <div class="kpi-box" style="background:#fffbeb; border-color:#fcd34d;">
+            <div class="lbl" style="color:#92400e;">☕ Free Comp. Breakfasts</div>
+            <div class="val" id="repCompMeals" style="color:#92400e;">0</div>
+            <div class="sub" id="repCompOrders">0 rooms served (₦0 billed)</div>
+          </div>
+          <div class="kpi-box">
+            <div class="lbl">Raw Store Alerts</div>
+            <div class="val" id="repRawLow" style="color:var(--red);">0 Low</div>
+            <div class="sub" id="repRawTotal">of 0 raw items</div>
+          </div>
+        </div>
+
+        <div class="report-section">
+          <h3>💳 Payment Method Summary</h3>
+          <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:0.65rem;">
+            <div style="background:#f8fafc; padding:0.7rem; border-radius:10px; border:1px solid var(--border);"><div style="font-size:0.74rem; color:var(--muted);">POS Card</div><strong id="repPmPos" style="font-size:1.05rem; color:var(--navy);">₦0</strong></div>
+            <div style="background:#f8fafc; padding:0.7rem; border-radius:10px; border:1px solid var(--border);"><div style="font-size:0.74rem; color:var(--muted);">Cash</div><strong id="repPmCash" style="font-size:1.05rem; color:var(--navy);">₦0</strong></div>
+            <div style="background:#f8fafc; padding:0.7rem; border-radius:10px; border:1px solid var(--border);"><div style="font-size:0.74rem; color:var(--muted);">Bank Transfer</div><strong id="repPmTransfer" style="font-size:1.05rem; color:var(--navy);">₦0</strong></div>
+            <div style="background:#f8fafc; padding:0.7rem; border-radius:10px; border:1px solid var(--border);"><div style="font-size:0.74rem; color:var(--muted);">Charged to Room</div><strong id="repPmRoom" style="font-size:1.05rem; color:var(--navy);">₦0</strong></div>
+          </div>
+        </div>
+
+        <div class="report-section">
+          <h3>🍽️ Top Dishes &amp; Foodstuffs Sold</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>#</th><th>Dish / Item</th><th>Qty Sold</th><th>Revenue</th></tr></thead>
+              <tbody id="repTopDishesBody"><tr><td colspan="4">No paid sales in this month.</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="report-section">
+          <h3>☕ Complimentary Breakfast Log (Hotel Guests — ₦0 Billed)</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Date</th><th>Room</th><th>Guest Name</th><th>Breakfast Served</th><th>Staff</th></tr></thead>
+              <tbody id="repCompLogBody"><tr><td colspan="5">No complimentary breakfasts logged in this month.</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="report-section">
+          <h3>⚠️ Kitchen Raw Stock Low-Stock Report</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Raw Ingredient</th><th>Category</th><th>Remaining Qty</th><th>Reorder Level</th></tr></thead>
+              <tbody id="repRawLowBody"><tr><td colspan="4">All kitchen raw stocks are above minimum level.</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="report-section">
+          <h3>📅 Daily Kitchen Sales Breakdown</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Date</th><th>Paid Orders</th><th>Free Breakfasts</th><th>Daily Paid Revenue</th></tr></thead>
+              <tbody id="repDailyBody"><tr><td colspan="4">No orders in this month.</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="signoff-grid">
+          <div><div class="signoff-line"></div><strong style="font-size:0.82rem; color:var(--navy);">Kitchen Cashier / Chef</strong><div style="font-size:0.74rem; color:var(--muted);">Date &amp; Signature</div></div>
+          <div><div class="signoff-line"></div><strong style="font-size:0.82rem; color:var(--navy);">Accounts / Store Audit</strong><div style="font-size:0.74rem; color:var(--muted);">Date &amp; Signature</div></div>
+          <div><div class="signoff-line"></div><strong style="font-size:0.82rem; color:var(--navy);">Executive Manager / Director</strong><div style="font-size:0.74rem; color:var(--muted);">Date &amp; Signature</div></div>
+        </div>
+      </div>
+    </section>
 
   </main>
 
-  <!-- ==============================================================
-       MODAL 1: RESTOCK INVENTORY & SPOILAGE
-       ============================================================== -->
-  <div class="pos-modal-overlay" id="restockModal">
-    <div class="pos-modal">
+  <!-- MODAL: FREE COMPLIMENTARY BREAKFAST QUICK LOG -->
+  <div class="modal-bg" id="breakfastModal">
+    <div class="modal-box">
       <div class="modal-head">
-        <h3>📦 Food Inventory Restock &amp; Spoilage</h3>
-        <button type="button" class="modal-close" onclick="closeModal('restockModal')">&times;</button>
+        <h3>☕ Log Free Complimentary Breakfast</h3>
+        <button type="button" class="modal-close" onclick="closeModal('breakfastModal')">&times;</button>
       </div>
-      <div class="modal-body">
-        <div class="form-group">
-          <label>Select Dish *</label>
-          <select id="restockDishSelect" class="form-control" onchange="updateRestockDishDetails()">
-            <!-- Populated dynamically -->
-          </select>
-        </div>
-
-        <div style="background:#162032; border-radius:8px; padding:0.85rem; margin-bottom:1.25rem; font-size:0.85rem; display:flex; justify-content:space-between;">
-          <div>Current Portions: <strong id="restockCurrentStock" style="color:#f59e0b;">0</strong></div>
-          <div>Unit Price: <strong id="restockUnitPrice" style="color:#10b981;">₦0</strong></div>
-        </div>
-
-        <label style="font-size:0.78rem; font-weight:700; color:#cbd5e1; margin-bottom:0.5rem; display:block; text-transform:uppercase;">
-          Action Type *
-        </label>
-        <div class="restock-action-grid" id="restockActionGrid">
-          <div class="restock-action-card active" data-action="restock" onclick="selectRestockAction('restock')">
-            <h4>📦 Market Restock</h4>
-            <p>Add new portions</p>
-          </div>
-          <div class="restock-action-card" data-action="spoilage" onclick="selectRestockAction('spoilage')">
-            <h4>⚠️ Spoilage / Waste</h4>
-            <p>Log spoiled food</p>
-          </div>
-          <div class="restock-action-card" data-action="set_exact" onclick="selectRestockAction('set_exact')">
-            <h4>🔒 Set Exact Count</h4>
-            <p>Admin Override</p>
-          </div>
-        </div>
-
-        <div class="form-group">
-          <label id="restockQtyLabel">Quantity of Portions to Add *</label>
-          <input type="number" id="restockQtyInput" class="form-control" min="1" placeholder="e.g. 15">
-        </div>
-      </div>
-      <div class="modal-foot">
-        <button type="button" class="pos-btn" onclick="closeModal('restockModal')">Cancel</button>
-        <button type="button" class="pos-btn primary" onclick="submitRestock()">Save Inventory Update</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- ==============================================================
-       MODAL 2: DAILY RECONCILIATION SHEET (LEDGER)
-       ============================================================== -->
-  <div class="pos-modal-overlay" id="ledgerModal">
-    <div class="pos-modal extra-wide">
-      <div class="modal-head">
+      <p style="font-size:0.82rem; color:var(--muted); margin-bottom:1rem;">
+        Logs free hotel guest breakfast at <strong>₦0</strong> so revenue stays accurate while keeping a complete monthly kitchen &amp; room audit record.
+      </p>
+      <div class="form-grid-2">
         <div>
-          <h3>📋 Daily Kitchen Reconciliation Sheet &bull; <span id="sheetDateLabel">Today</span></h3>
-          <p style="font-size:0.75rem; color:#94a3b8;">Opening Portions, Market Restocks, Sold Dishes, Closing Balances &amp; Sales Value</p>
+          <label class="field-label">Room Number *</label>
+          <input type="text" id="bfRoom" class="input" placeholder="e.g. 402">
         </div>
-        <button type="button" class="modal-close" onclick="closeModal('ledgerModal')">&times;</button>
-      </div>
-      <div class="modal-body">
-        <div style="overflow-x:auto;">
-          <table class="pos-table" id="dailySheetTable">
-            <thead>
-              <tr>
-                <th>Dish Name</th>
-                <th>Category</th>
-                <th>Price</th>
-                <th>O/S (Open)</th>
-                <th>N/S (New)</th>
-                <th>Total Stock</th>
-                <th>Qty Sold</th>
-                <th>Spoilage</th>
-                <th>C/S (Close)</th>
-                <th>Total Amount</th>
-              </tr>
-            </thead>
-            <tbody id="dailySheetTableBody">
-              <!-- Populated dynamically -->
-            </tbody>
-            <tfoot>
-              <tr style="font-weight:800; background:#060a14; border-top:2px solid #ea580c;">
-                <td colspan="6">GRAND REVENUE TOTAL:</td>
-                <td id="sheetTotalDishesSold" style="color:#34d399;">0</td>
-                <td></td>
-                <td></td>
-                <td id="sheetGrandRevenue" style="color:#f59e0b; font-size:1.1rem; font-family:'JetBrains Mono', monospace;">₦0</td>
-              </tr>
-            </tfoot>
-          </table>
-        </div>
-      </div>
-      <div class="modal-foot">
-        <button type="button" class="pos-btn" onclick="printDailySheet()">🖨️ Print Sheet</button>
-        <button type="button" class="pos-btn gold" id="resetDayBtn" onclick="resetKitchenDay()" style="display:none;">
-          ⚠️ Reset Day &amp; Rollover Stock (Admin)
-        </button>
-        <button type="button" class="pos-btn" onclick="closeModal('ledgerModal')">Close</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- ==============================================================
-       MODAL 3: SHIFT HANDOVER
-       ============================================================== -->
-  <div class="pos-modal-overlay" id="shiftModal">
-    <div class="pos-modal wide">
-      <div class="modal-head">
         <div>
-          <h3>🔄 Chef Shift Handover &bull; <span id="shiftCodeTitle">KSHIFT</span></h3>
-          <p style="font-size:0.75rem; color:#94a3b8;">Hand over kitchen stock, order sales, and reconciliation to incoming chef</p>
-        </div>
-        <button type="button" class="modal-close" onclick="closeModal('shiftModal')">&times;</button>
-      </div>
-      <div class="modal-body">
-        <div style="display:grid; grid-template-columns: repeat(4, 1fr); gap:0.75rem; margin-bottom:1.25rem;">
-          <div style="background:#162032; padding:0.85rem; border-radius:8px;">
-            <span style="font-size:0.72rem; color:#94a3b8;">Total Shift Sales</span>
-            <div id="shiftTotalSalesVal" style="font-size:1.15rem; font-weight:800; color:#f59e0b; font-family:'JetBrains Mono', monospace;">₦0</div>
-          </div>
-          <div style="background:#162032; padding:0.85rem; border-radius:8px;">
-            <span style="font-size:0.72rem; color:#94a3b8;">Dishes Cooked/Sold</span>
-            <div id="shiftTotalDishesVal" style="font-size:1.15rem; font-weight:800; color:#34d399;">0</div>
-          </div>
-          <div style="background:#162032; padding:0.85rem; border-radius:8px;">
-            <span style="font-size:0.72rem; color:#94a3b8;">POS Sales</span>
-            <div id="shiftPosSalesVal" style="font-size:1.15rem; font-weight:800; color:#60a5fa;">₦0</div>
-          </div>
-          <div style="background:#162032; padding:0.85rem; border-radius:8px;">
-            <span style="font-size:0.72rem; color:#94a3b8;">Cash Sales</span>
-            <div id="shiftCashSalesVal" style="font-size:1.15rem; font-weight:800; color:#a78bfa;">₦0</div>
-          </div>
-        </div>
-
-        <div class="form-group">
-          <label>Outgoing Chef Name *</label>
-          <input type="text" id="shiftOutgoingStaff" class="form-control" value="Chef on Duty">
-        </div>
-
-        <div class="form-group">
-          <label>Incoming Chef Taking Over *</label>
-          <input type="text" id="shiftIncomingStaff" class="form-control" placeholder="Enter name of incoming chef (e.g. Chef Musa)">
-        </div>
-
-        <div class="form-group">
-          <label>Shift Handover Notes (Optional)</label>
-          <textarea id="shiftNotes" class="form-control" style="height:70px; padding:0.5rem;" placeholder="Note any low inventory items, VIP reservations, or market prep instructions..."></textarea>
+          <label class="field-label">Guest Name *</label>
+          <input type="text" id="bfGuest" class="input" placeholder="e.g. Mr. Sunday">
         </div>
       </div>
-      <div class="modal-foot">
-        <button type="button" class="pos-btn" onclick="openShiftHistoryModal()">📜 Shift History</button>
-        <button type="button" class="pos-btn" onclick="closeModal('shiftModal')">Cancel</button>
-        <button type="button" class="pos-btn primary" onclick="submitCloseShift()">Complete Shift Handover</button>
+      <div style="margin-bottom:0.75rem;">
+        <label class="field-label">Breakfast Meal Served *</label>
+        <select id="bfPreset" class="select" style="margin-bottom:0.45rem;">
+          <option value="Complimentary Breakfast (Tea/Coffee, Bread & Fried Eggs)">Tea/Coffee, Bread &amp; Fried Eggs</option>
+          <option value="Complimentary Breakfast (Yam & Egg Sauce + Tea)">Yam &amp; Egg Sauce + Tea</option>
+          <option value="Complimentary Breakfast (Plantain & Egg Sauce + Tea)">Plantain &amp; Egg Sauce + Tea</option>
+          <option value="Complimentary Breakfast (Indomie & Boiled/Fried Egg)">Indomie &amp; Egg + Tea</option>
+          <option value="custom">Custom Breakfast Description...</option>
+        </select>
+        <input type="text" id="bfCustomDesc" class="input" placeholder="Enter custom breakfast meal..." style="display:none;">
       </div>
-    </div>
-  </div>
-
-  <!-- ==============================================================
-       MODAL 4: SHIFT HISTORY
-       ============================================================== -->
-  <div class="pos-modal-overlay" id="shiftHistoryModal">
-    <div class="pos-modal wide">
-      <div class="modal-head">
-        <h3>📜 Chef Shift History &amp; Handover Logs</h3>
-        <button type="button" class="modal-close" onclick="closeModal('shiftHistoryModal')">&times;</button>
-      </div>
-      <div class="modal-body">
-        <table class="pos-table">
-          <thead>
-            <tr>
-              <th>Shift Code</th>
-              <th>Outgoing Chef</th>
-              <th>Incoming Chef</th>
-              <th>Orders</th>
-              <th>Total Sales</th>
-              <th>Status</th>
-              <th>Closed At</th>
-            </tr>
-          </thead>
-          <tbody id="shiftHistoryTableBody">
-            <!-- Populated dynamically -->
-          </tbody>
-        </table>
-      </div>
-      <div class="modal-foot">
-        <button type="button" class="pos-btn" onclick="closeModal('shiftHistoryModal')">Close</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- ==============================================================
-       MODAL 5: FOOD ORDERS LEDGER
-       ============================================================== -->
-  <div class="pos-modal-overlay" id="ordersModal">
-    <div class="pos-modal wide">
-      <div class="modal-head">
-        <h3>🧾 Food Orders &amp; Receipts Ledger</h3>
-        <button type="button" class="modal-close" onclick="closeModal('ordersModal')">&times;</button>
-      </div>
-      <div class="modal-body">
-        <table class="pos-table">
-          <thead>
-            <tr>
-              <th>Receipt No</th>
-              <th>Guest / Table</th>
-              <th>Dishes Ordered</th>
-              <th>Total</th>
-              <th>Payment</th>
-              <th>Chef</th>
-              <th>Date / Time</th>
-            </tr>
-          </thead>
-          <tbody id="ordersTableBody">
-            <!-- Populated dynamically -->
-          </tbody>
-        </table>
-      </div>
-      <div class="modal-foot">
-        <button type="button" class="pos-btn" onclick="closeModal('ordersModal')">Close</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- ==============================================================
-       MODAL 6: MONTHLY FINANCIAL AUDIT
-       ============================================================== -->
-  <div class="pos-modal-overlay" id="monthlyReportModal">
-    <div class="pos-modal wide">
-      <div class="modal-head">
+      <div class="form-grid-2" style="margin-bottom:1rem;">
         <div>
-          <h3>📊 Monthly Kitchen Financial &amp; Inventory Audit</h3>
-          <p style="font-size:0.75rem; color:#94a3b8;">Revenue performance by category and top-selling dishes</p>
+          <label class="field-label">Number of Guests / Plates</label>
+          <input type="number" id="bfQty" class="input" value="1" min="1">
         </div>
-        <button type="button" class="modal-close" onclick="closeModal('monthlyReportModal')">&times;</button>
-      </div>
-      <div class="modal-body">
-        <div style="display:flex; align-items:center; gap:0.75rem; margin-bottom:1.25rem;">
-          <label style="font-size:0.85rem; font-weight:700;">Select Month:</label>
-          <input type="month" id="monthlySelect" class="form-control" style="width:200px;" value="<?php echo date('Y-m'); ?>" onchange="loadMonthlyReport()">
-        </div>
-
-        <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:1rem; margin-bottom:1.5rem;">
-          <div style="background:#162032; padding:1rem; border-radius:10px;">
-            <span style="font-size:0.75rem; color:#94a3b8;">Total Food Revenue</span>
-            <div id="monthlyRevenueVal" style="font-size:1.4rem; font-weight:900; color:#f59e0b; font-family:'JetBrains Mono', monospace;">₦0</div>
-          </div>
-          <div style="background:#162032; padding:1rem; border-radius:10px;">
-            <span style="font-size:0.75rem; color:#94a3b8;">Total Kitchen Orders</span>
-            <div id="monthlyOrdersVal" style="font-size:1.4rem; font-weight:900; color:#34d399;">0</div>
-          </div>
-          <div style="background:#162032; padding:1rem; border-radius:10px;">
-            <span style="font-size:0.75rem; color:#94a3b8;">Payment Breakdown</span>
-            <div id="monthlyPaymentBreakdown" style="font-size:0.75rem; color:#cbd5e1; margin-top:0.35rem;"></div>
-          </div>
-        </div>
-
-        <h4 style="font-size:0.95rem; font-weight:800; margin-bottom:0.75rem;">Top Selling Dishes This Month</h4>
-        <div id="monthlyTopDishes" style="display:grid; grid-template-columns: repeat(2, 1fr); gap:0.5rem;">
-          <!-- Populated dynamically -->
+        <div>
+          <label class="field-label">Logged By (Cashier)</label>
+          <input type="text" id="bfStaff" class="input" value="Kitchen Cashier">
         </div>
       </div>
-      <div class="modal-foot">
-        <button type="button" class="pos-btn" onclick="closeModal('monthlyReportModal')">Close</button>
-      </div>
+      <button type="button" class="btn btn-primary" id="btnSubmitBreakfast" style="width:100%; padding:0.75rem; background:#d97706;">
+        ☕ Record Free Complimentary Breakfast (₦0)
+      </button>
     </div>
   </div>
 
-  <!-- ==============================================================
-       MODAL 7: ADD NEW DISH (ADMIN)
-       ============================================================== -->
-  <div class="pos-modal-overlay" id="addDishModal">
-    <div class="pos-modal">
+  <!-- MODAL: RECEIPT / KITCHEN DOCKET -->
+  <div class="modal-bg" id="receiptModal">
+    <div class="modal-box" style="max-width:380px;">
       <div class="modal-head">
-        <h3>➕ Add New Dish to Kitchen Menu</h3>
-        <button type="button" class="modal-close" onclick="closeModal('addDishModal')">&times;</button>
+        <h3>🧾 Kitchen Order Receipt</h3>
+        <button type="button" class="modal-close" onclick="closeModal('receiptModal')">&times;</button>
       </div>
-      <div class="modal-body">
-        <div class="form-group">
-          <label>Dish Name *</label>
-          <input type="text" id="newDishName" class="form-control" placeholder="e.g. Seafood Okro &amp; Semo">
-        </div>
-        <div class="form-group">
-          <label>Category *</label>
-          <select id="newDishCategory" class="form-control">
-            <option value="grills">Grills &amp; Proteins</option>
-            <option value="mains">Rice &amp; Mains</option>
-            <option value="soups">Soups &amp; Swallows</option>
-            <option value="breakfast">Breakfast &amp; Bites</option>
-            <option value="sides">Sides &amp; Extras</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <label>Selling Price (₦) *</label>
-          <input type="number" id="newDishPrice" class="form-control" min="100" placeholder="e.g. 5000">
-        </div>
-        <div class="form-group">
-          <label>Initial Opening Portions *</label>
-          <input type="number" id="newDishOpeningStock" class="form-control" min="1" value="15">
-        </div>
-      </div>
-      <div class="modal-foot">
-        <button type="button" class="pos-btn" onclick="closeModal('addDishModal')">Cancel</button>
-        <button type="button" class="pos-btn primary" onclick="submitAddDish()">Save Menu Item</button>
+      <div id="receiptContent" style="font-size:0.84rem; line-height:1.55;"></div>
+      <div style="display:flex; gap:0.5rem; margin-top:1rem;">
+        <button type="button" class="btn btn-navy" style="flex:1;" onclick="window.print()">🖨️ Print</button>
+        <button type="button" class="btn btn-outline" style="flex:1;" onclick="closeModal('receiptModal')">Done</button>
       </div>
     </div>
   </div>
 
-  <!-- ==============================================================
-       MODAL 8: ADMIN PIN AUTHORIZATION (1122)
-       ============================================================== -->
-  <div class="pos-modal-overlay" id="adminUnlockModal">
-    <div class="pos-modal" style="max-width:380px;">
-      <div class="modal-head">
-        <h3>🔒 Security Authorization</h3>
-        <button type="button" class="modal-close" onclick="closeModal('adminUnlockModal')">&times;</button>
-      </div>
-      <div class="modal-body" style="text-align:center;">
-        <p style="font-size:0.85rem; color:#94a3b8; margin-bottom:1.25rem;">
-          Enter <strong>Admin PIN (1122)</strong> for full privileges or <strong>Kitchen Staff PIN (1613)</strong>.
-        </p>
-        <input type="password" id="adminPinInput" class="form-control" style="font-size:1.5rem; text-align:center; letter-spacing:0.3em; height:50px; font-family:'JetBrains Mono', monospace;" maxlength="6" placeholder="••••">
-      </div>
-      <div class="modal-foot" style="justify-content:center;">
-        <button type="button" class="pos-btn primary" style="width:100%; justify-content:center;" onclick="submitAdminUnlock()">Authorize Access</button>
-      </div>
-    </div>
-  </div>
+  <div id="toast"></div>
 
-  <!-- HIDDEN PRINT DOCKET CONTAINER -->
-  <div id="kitchenReceiptDocket" style="display:none; padding:1.5rem; font-family:'Courier New', Courier, monospace;">
-    <div style="text-align:center; margin-bottom:1rem;">
-      <h2 style="margin:0; font-size:1.3rem;">KELVIN CAMEO RESORT HOTEL</h2>
-      <p style="margin:0; font-size:0.85rem;">KITCHEN ORDER DOCKET &bull; RC: 1513032</p>
-      <p style="margin:0; font-size:0.8rem;">Suleja, Niger State &bull; +234 805 555 8197</p>
-      <hr style="border:none; border-top:1px dashed #000; margin:0.5rem 0;">
-    </div>
-    <div style="font-size:0.85rem; margin-bottom:0.75rem;">
-      <div>Receipt: <strong id="docketReceiptNo"></strong></div>
-      <div>Date: <span id="docketDate"></span></div>
-      <div>Guest: <span id="docketGuest"></span></div>
-      <div>Location: <span id="docketTable"></span></div>
-      <div>Chef: <span id="docketChef"></span></div>
-    </div>
-    <table style="width:100%; border-collapse:collapse; font-size:0.85rem; margin-bottom:0.75rem;">
-      <thead>
-        <tr style="border-bottom:1px dashed #000;">
-          <th style="text-align:left;">Item</th>
-          <th style="text-align:center;">Qty</th>
-          <th style="text-align:right;">Price</th>
-          <th style="text-align:right;">Total</th>
-        </tr>
-      </thead>
-      <tbody id="docketItemsBody"></tbody>
-    </table>
-    <hr style="border:none; border-top:1px dashed #000; margin:0.5rem 0;">
-    <div style="font-size:1.1rem; font-weight:bold; display:flex; justify-content:space-between;">
-      <span>TOTAL:</span>
-      <span id="docketTotalAmount"></span>
-    </div>
-    <div style="font-size:0.8rem; text-align:center; margin-top:1rem;">
-      Payment Method: <strong id="docketPaymentMethod"></strong><br>
-      Thank you for dining with Kelvin Cameo!
-    </div>
-  </div>
-
-  <!-- ==============================================================
-       JAVASCRIPT APPLICATION ENGINE
-       ============================================================== -->
   <script>
-    const AJAX_URL = '<?php echo esc_url($ajax_url); ?>';
+    const AJAX_URL = <?php echo wp_json_encode($ajax_url); ?>;
+    let sessionToken = sessionStorage.getItem('kc_kitchen_token') || '';
+    let currentRole  = sessionStorage.getItem('kc_kitchen_role') || '';
+    let rawUnlocked  = sessionStorage.getItem('kc_kitchen_raw_unlocked') === '1';
+
     let products = [];
     let cart = [];
-    let currentRole = sessionStorage.getItem('kc_kitchen_role') || 'staff';
-    let sessionToken = sessionStorage.getItem('kc_kitchen_token') || '';
-    let currentPaymentMethod = 'pos';
-    let selectedRestockAction = 'restock';
+    let activeCat = 'all';
+    let rawItems = [];
+    let rawFilter = 'all';
 
-    document.addEventListener('DOMContentLoaded', function() {
-      // Check if we need initial login
-      if (!sessionToken) {
-        verifyPinAuto('1613'); // Auto login as Kitchen Staff by default
-      } else {
-        loadPosData();
-      }
-
-      setupEventListeners();
-    });
-
-    function setupEventListeners() {
-      // Category filter pills
-      document.querySelectorAll('.cat-pill').forEach(pill => {
-        pill.addEventListener('click', function() {
-          document.querySelectorAll('.cat-pill').forEach(p => p.classList.remove('active'));
-          this.classList.add('active');
-          filterProducts();
-        });
-      });
-
-      // Search input
-      document.getElementById('foodSearchInput').addEventListener('input', filterProducts);
-
-      // Payment method buttons
-      document.querySelectorAll('.pay-btn').forEach(btn => {
-        btn.addEventListener('click', function() {
-          document.querySelectorAll('.pay-btn').forEach(b => b.classList.remove('active'));
-          this.classList.add('active');
-          currentPaymentMethod = this.getAttribute('data-method');
-        });
-      });
+    function fmt(n) { return '₦' + Math.round(Number(n) || 0).toLocaleString('en-NG'); }
+    function esc(s) { return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+    function toast(msg, isErr = false) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.style.background = isErr ? '#dc2626' : '#09172e';
+      t.style.display = 'block';
+      clearTimeout(t._tm);
+      t._tm = setTimeout(() => { t.style.display = 'none'; }, 3000);
     }
+    function openModal(id) { document.getElementById(id).classList.add('open'); }
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
 
-    function verifyPinAuto(pin) {
+    // PIN PAD
+    let enteredPin = '';
+    function updateDots() {
+      document.querySelectorAll('#pinDots .pin-dot').forEach((d, i) => d.classList.toggle('filled', i < enteredPin.length));
+    }
+    function submitPin(pin) {
       const fd = new FormData();
       fd.append('action', 'kc_kitchen_verify_pin');
       fd.append('pin', pin);
-
       fetch(AJAX_URL, { method: 'POST', body: fd })
         .then(r => r.json())
         .then(res => {
-          if (res.success) {
+          if (res.success && res.data.token) {
             sessionToken = res.data.token;
-            currentRole = res.data.role;
+            currentRole  = res.data.role || 'staff';
             sessionStorage.setItem('kc_kitchen_token', sessionToken);
             sessionStorage.setItem('kc_kitchen_role', currentRole);
-            updateRoleUI();
+            document.getElementById('pinOverlay').style.display = 'none';
+            document.getElementById('roleLabel').textContent = (currentRole === 'admin' ? '👑 Manager / Admin' : '👤 Kitchen Cashier') + ' • RC 1513032';
             loadPosData();
+            loadRawStocks(true);
+            toast(res.data.message);
+          } else {
+            document.getElementById('pinErr').textContent = res.data?.message || 'Invalid PIN';
+            enteredPin = '';
+            updateDots();
           }
         });
     }
 
+    document.querySelectorAll('.pin-key[data-digit]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (enteredPin.length < 4) {
+          enteredPin += btn.getAttribute('data-digit');
+          updateDots();
+          if (enteredPin.length === 4) submitPin(enteredPin);
+        }
+      });
+    });
+    document.getElementById('pinClear').addEventListener('click', () => { enteredPin = ''; updateDots(); });
+    document.getElementById('pinBack').addEventListener('click', () => { enteredPin = enteredPin.slice(0, -1); updateDots(); });
+
+    // TABS
+    document.querySelectorAll('.tab-btn[data-tab]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.getAttribute('data-tab');
+        document.querySelectorAll('.tab-btn[data-tab]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        ['pos', 'menu', 'rawstock', 'report'].forEach(t => {
+          document.getElementById('tab-' + t).style.display = (t === target) ? 'block' : 'none';
+        });
+        if (target === 'menu') renderEditMenuTable();
+        if (target === 'rawstock') checkRawStoreLock();
+        if (target === 'report') loadMonthlyReport();
+      });
+    });
+
+    // LOAD POS DATA
     function loadPosData() {
       const fd = new FormData();
       fd.append('action', 'kc_kitchen_get_pos_data');
       fd.append('token', sessionToken);
-
       fetch(AJAX_URL, { method: 'POST', body: fd })
         .then(r => r.json())
         .then(res => {
-          if (res.success) {
-            products = res.data.products;
-            document.getElementById('todayOrderCount').textContent = res.data.today_orders;
-            if (res.data.shift) {
-              document.getElementById('activeShiftBadge').textContent = res.data.shift.shift_code;
-              document.getElementById('shiftOutgoingStaff').value = res.data.shift.staff_name || 'Chef on Duty';
-              document.getElementById('chefNameInput').value = res.data.shift.staff_name || 'Chef on Duty';
+          if (!res.success) {
+            if (res.data?.message?.includes('Unauthorized') || res.data?.message?.includes('expired')) {
+              sessionStorage.removeItem('kc_kitchen_token');
+              document.getElementById('pinOverlay').style.display = 'flex';
             }
-            renderProducts(products);
-            populateRestockSelect();
-          } else if (res.data && res.data.message && res.data.message.includes('Unauthorized')) {
-            openAdminUnlockModal();
+            return;
+          }
+          products = res.data.products || [];
+          renderMenuGrid();
+          renderEditMenuTable();
+          if (res.data.shift) {
+            document.getElementById('shiftSalesMini').textContent = fmt(res.data.shift.total_sales || 0);
+            document.getElementById('shiftOrdersMini').textContent = res.data.shift.total_orders || 0;
           }
         });
     }
 
-    function updateRoleUI() {
-      if (currentRole === 'admin') {
-        document.getElementById('addDishBtn').style.display = 'inline-flex';
-        document.getElementById('resetDayBtn').style.display = 'inline-flex';
-        document.getElementById('adminUnlockBtn').textContent = '👑 Admin Active';
-        document.getElementById('adminUnlockBtn').style.background = '#22c55e';
-      } else {
-        document.getElementById('addDishBtn').style.display = 'none';
-        document.getElementById('resetDayBtn').style.display = 'none';
-        document.getElementById('adminUnlockBtn').textContent = '🔒 Unlock Admin';
-        document.getElementById('adminUnlockBtn').style.background = 'linear-gradient(135deg, #f59e0b, #d97706)';
-      }
-    }
-
-    function renderProducts(items) {
-      const grid = document.getElementById('foodProductsGrid');
-      grid.innerHTML = '';
-
-      if (items.length === 0) {
-        grid.innerHTML = '<div style="grid-column: 1/-1; text-align:center; padding:3rem; color:#64748b;">No dishes found matching criteria.</div>';
+    function renderMenuGrid() {
+      const q = (document.getElementById('menuSearchInput').value || '').toLowerCase();
+      const filtered = products.filter(p => {
+        const catOk = (activeCat === 'all' || p.category === activeCat);
+        const qOk = !q || p.name.toLowerCase().includes(q);
+        return catOk && qOk;
+      });
+      const grid = document.getElementById('posMenuGrid');
+      if (!filtered.length) {
+        grid.innerHTML = '<div style="color:var(--muted); font-size:0.85rem;">No dishes match your search. Use the Manual Order bar above or add a new dish in Menu &amp; Prices.</div>';
         return;
       }
-
-      items.forEach(p => {
-        const isOutOfStock = parseInt(p.current_stock) <= 0;
-        const isLow = parseInt(p.current_stock) > 0 && parseInt(p.current_stock) <= 5;
-        
-        const card = document.createElement('div');
-        card.className = 'food-card ' + (isOutOfStock ? 'out-of-stock' : '');
-        card.innerHTML = `
+      grid.innerHTML = filtered.map(p => `
+        <div class="dish-card" onclick="addCatalogToCart(${p.id})">
           <div>
-            <div class="food-cat-tag">${formatCategory(p.category)}</div>
-            <div class="food-name">${p.name}</div>
+            <div class="dish-cat">${esc(p.category)}</div>
+            <div class="dish-name">${esc(p.name)}</div>
           </div>
-          <div class="food-meta">
-            <div class="food-price">₦${numberFormat(p.price)}</div>
-            <div class="stock-pill ${isOutOfStock ? 'low' : (isLow ? 'low' : 'in-stock')}">
-              ${isOutOfStock ? 'Sold Out' : p.current_stock + ' portions'}
-            </div>
+          <div class="dish-foot">
+            <span class="dish-price">${fmt(p.price)}</span>
+            <span class="dish-stock ${Number(p.current_stock) <= 5 ? 'low' : ''}">${p.current_stock} left</span>
           </div>
-        `;
+        </div>
+      `).join('');
+    }
 
-        if (!isOutOfStock) {
-          card.onclick = () => addToCart(p);
-        }
-        grid.appendChild(card);
+    document.querySelectorAll('.cat-pill[data-cat]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.cat-pill[data-cat]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        activeCat = btn.getAttribute('data-cat');
+        renderMenuGrid();
       });
-    }
+    });
+    document.getElementById('menuSearchInput').addEventListener('input', renderMenuGrid);
 
-    function formatCategory(cat) {
-      const map = {
-        grills: '🍖 Grills & Proteins',
-        mains: '🍚 Rice & Mains',
-        soups: '🍲 Soups & Swallows',
-        breakfast: '🍳 Breakfast & Bites',
-        sides: '🍟 Sides & Extras'
-      };
-      return map[cat] || cat;
-    }
-
-    function filterProducts() {
-      const activePill = document.querySelector('.cat-pill.active');
-      const cat = activePill ? activePill.getAttribute('data-cat') : 'all';
-      const q = document.getElementById('foodSearchInput').value.toLowerCase().trim();
-
-      const filtered = products.filter(p => {
-        const matchCat = (cat === 'all' || p.category === cat);
-        const matchQ = (!q || p.name.toLowerCase().includes(q));
-        return matchCat && matchQ;
-      });
-
-      renderProducts(filtered);
-    }
-
-    /* CART OPERATIONS */
-    function addToCart(product) {
-      const existing = cart.find(item => item.id == product.id);
-      if (existing) {
-        if (existing.qty < parseInt(product.current_stock)) {
-          existing.qty++;
-        } else {
-          alert('Cannot add more portions than available stock (' + product.current_stock + ').');
-          return;
-        }
-      } else {
-        cart.push({
-          id: product.id,
-          name: product.name,
-          category: product.category,
-          price: parseFloat(product.price),
-          qty: 1,
-          maxStock: parseInt(product.current_stock)
-        });
-      }
+    // CART LOGIC (supports catalog items + manual items + inline price edit)
+    window.addCatalogToCart = function(id) {
+      const p = products.find(x => Number(x.id) === Number(id));
+      if (!p) return;
+      const existing = cart.find(c => !c.is_manual && Number(c.id) === Number(id));
+      if (existing) existing.qty++;
+      else cart.push({ id: Number(p.id), name: p.name, category: p.category, price: Number(p.price), qty: 1, is_manual: false });
       renderCart();
-    }
+    };
 
-    function changeQty(id, delta) {
-      const item = cart.find(i => i.id == id);
-      if (!item) return;
-
-      item.qty += delta;
-      if (item.qty <= 0) {
-        cart = cart.filter(i => i.id != id);
-      } else if (item.qty > item.maxStock) {
-        item.qty = item.maxStock;
-        alert('Maximum available portions reached (' + item.maxStock + ').');
-      }
+    document.getElementById('btnAddManualItem').addEventListener('click', () => {
+      const name = document.getElementById('manualItemName').value.trim();
+      const price = Number(document.getElementById('manualItemPrice').value || 0);
+      const qty = Math.max(1, parseInt(document.getElementById('manualItemQty').value || '1', 10));
+      if (!name) { toast('Enter a food/item name first.', true); return; }
+      cart.push({ id: 0, name, category: 'custom', price: Math.max(0, price), qty, is_manual: true });
+      document.getElementById('manualItemName').value = '';
+      document.getElementById('manualItemPrice').value = '';
+      document.getElementById('manualItemQty').value = '1';
       renderCart();
-    }
+      toast('Added custom item to order cart.');
+    });
 
-    function clearCart() {
-      cart = [];
+    window.changeCartQty = function(idx, delta) {
+      if (!cart[idx]) return;
+      cart[idx].qty += delta;
+      if (cart[idx].qty <= 0) cart.splice(idx, 1);
       renderCart();
+    };
+
+    window.changeCartPrice = function(idx, val) {
+      if (!cart[idx]) return;
+      cart[idx].price = Math.max(0, Number(val) || 0);
+      updateCartTotals();
+    };
+
+    function updateCartTotals() {
+      const isComp = document.getElementById('orderPaymentMethod').value === 'complimentary';
+      const totalItems = cart.reduce((s, c) => s + c.qty, 0);
+      const totalAmt = isComp ? 0 : cart.reduce((s, c) => s + (c.price * c.qty), 0);
+      document.getElementById('cartCountLbl').textContent = `${totalItems} item${totalItems === 1 ? '' : 's'}`;
+      document.getElementById('cartTotalDisplay').textContent = isComp ? '₦0 (FREE)' : fmt(totalAmt);
     }
 
     function renderCart() {
-      const list = document.getElementById('cartItemsList');
-      const totalEl = document.getElementById('cartTotalVal');
-      const checkoutBtn = document.getElementById('checkoutBtn');
-
-      if (cart.length === 0) {
-        list.innerHTML = `
-          <div class="cart-empty">
-            <p>No dishes in docket.</p>
-            <p style="font-size:0.75rem; margin-top:0.35rem;">Click any food item from the menu to add.</p>
-          </div>
-        `;
-        totalEl.textContent = '₦0';
-        checkoutBtn.disabled = true;
+      const el = document.getElementById('cartItemsList');
+      if (!cart.length) {
+        el.innerHTML = '<div style="text-align:center; padding:1.5rem 0.5rem; color:var(--muted); font-size:0.84rem;">Tap any dish on the left or add a manual custom item above.</div>';
+        updateCartTotals();
         return;
       }
-
-      list.innerHTML = '';
-      let total = 0;
-
-      cart.forEach(item => {
-        const itemTotal = item.price * item.qty;
-        total += itemTotal;
-
-        const row = document.createElement('div');
-        row.className = 'cart-item';
-        row.innerHTML = `
-          <div class="cart-item-info">
-            <div class="cart-item-name">${item.name}</div>
-            <div class="cart-item-price">${item.qty} &times; ₦${numberFormat(item.price)} = <strong>₦${numberFormat(itemTotal)}</strong></div>
+      el.innerHTML = cart.map((c, idx) => `
+        <div class="cart-row">
+          <div class="cart-row-top">
+            <span class="cart-row-name">${c.is_manual ? '⚡ ' : ''}${esc(c.name)}</span>
+            <button type="button" class="btn btn-danger btn-sm" style="padding:0.15rem 0.45rem;" onclick="changeCartQty(${idx}, -999)">×</button>
           </div>
-          <div class="cart-qty-ctrl">
-            <button type="button" class="qty-btn" onclick="changeQty(${item.id}, -1)">&minus;</button>
-            <span class="cart-qty-val">${item.qty}</span>
-            <button type="button" class="qty-btn" onclick="changeQty(${item.id}, 1)">&plus;</button>
+          <div class="cart-row-controls">
+            <div class="qty-box">
+              <button type="button" class="qty-btn" onclick="changeCartQty(${idx}, -1)">-</button>
+              <strong style="min-width:20px; text-align:center;">${c.qty}</strong>
+              <button type="button" class="qty-btn" onclick="changeCartQty(${idx}, 1)">+</button>
+            </div>
+            <div style="display:flex; align-items:center; gap:0.3rem; font-size:0.78rem; color:var(--muted);">
+              ₦<input type="number" class="cart-price-input" value="${c.price}" min="0" step="100" onchange="changeCartPrice(${idx}, this.value)">
+            </div>
           </div>
-        `;
-        list.appendChild(row);
-      });
-
-      totalEl.textContent = '₦' + numberFormat(total);
-      checkoutBtn.disabled = false;
+        </div>
+      `).join('');
+      updateCartTotals();
     }
 
-    function submitFoodOrder() {
-      if (cart.length === 0) return;
+    document.getElementById('orderPaymentMethod').addEventListener('change', updateCartTotals);
+    document.getElementById('btnClearCart').addEventListener('click', () => { cart = []; renderCart(); });
 
-      const guestName = document.getElementById('guestNameInput').value.trim() || 'Walk-in Guest';
-      const chefName = document.getElementById('chefNameInput').value.trim() || 'Kitchen Chef';
-      const tableRoom = document.getElementById('tableRoomSelect').value;
-
+    // SUBMIT ORDER
+    document.getElementById('btnSubmitOrder').addEventListener('click', () => {
+      if (!cart.length) { toast('Add at least one food item to cart.', true); return; }
+      const pm = document.getElementById('orderPaymentMethod').value;
       const fd = new FormData();
       fd.append('action', 'kc_kitchen_create_order');
       fd.append('token', sessionToken);
       fd.append('items', JSON.stringify(cart));
-      fd.append('payment_method', currentPaymentMethod);
-      fd.append('customer_name', guestName);
-      fd.append('staff_name', chefName);
-      fd.append('table_number', tableRoom);
-
-      const btn = document.getElementById('checkoutBtn');
-      btn.disabled = true;
-      btn.innerHTML = '<span>⏳ Processing Order...</span>';
+      fd.append('payment_method', pm);
+      fd.append('customer_name', document.getElementById('orderCustomer').value.trim() || 'Walk-in Guest');
+      fd.append('room_number', document.getElementById('orderRoom').value.trim());
+      fd.append('table_number', document.getElementById('orderRoom').value.trim() || 'Restaurant');
+      fd.append('staff_name', document.getElementById('orderStaffName').value.trim() || 'Kitchen Cashier');
 
       fetch(AJAX_URL, { method: 'POST', body: fd })
         .then(r => r.json())
         .then(res => {
-          btn.disabled = false;
-          btn.innerHTML = '<span>🍳 Place Order &amp; Print Docket</span>';
-
-          if (res.success) {
-            printReceiptDocket(res.data);
-            clearCart();
-            loadPosData();
-            alert('Kitchen Order ' + res.data.receipt_no + ' Placed Successfully!');
-          } else {
-            alert('Order Error: ' + (res.data ? res.data.message : 'Unknown error'));
-          }
-        })
-        .catch(err => {
-          btn.disabled = false;
-          btn.innerHTML = '<span>🍳 Place Order &amp; Print Docket</span>';
-          alert('Network or server error while placing order.');
+          if (!res.success) { toast(res.data?.message || 'Failed to save order', true); return; }
+          showReceipt(res.data);
+          cart = [];
+          renderCart();
+          document.getElementById('orderCustomer').value = '';
+          document.getElementById('orderRoom').value = '';
+          loadPosData();
+          toast('Order recorded successfully!');
         });
+    });
+
+    function showReceipt(d) {
+      const isComp = d.payment_method === 'complimentary';
+      const rows = (d.items || []).map(i => `<div style="display:flex; justify-content:space-between;"><span>${esc(i.name)} × ${i.qty}</span><strong>${isComp ? 'FREE' : fmt(i.total)}</strong></div>`).join('');
+      document.getElementById('receiptContent').innerHTML = `
+        <div style="text-align:center; border-bottom:1px dashed #cbd5e1; padding-bottom:0.65rem; margin-bottom:0.65rem;">
+          <strong style="font-size:1rem; color:var(--navy);">KELVIN CAMEO RESORT KITCHEN</strong><br>
+          <span style="font-size:0.74rem; color:var(--muted);">RC: 1513032 &bull; ${esc(d.receipt_no)}</span><br>
+          <span style="font-size:0.74rem; color:var(--muted);">${esc(d.date)}</span>
+        </div>
+        <div style="margin-bottom:0.65rem; font-size:0.8rem;">
+          Guest: <strong>${esc(d.customer_name)}</strong> ${d.room_number ? '&bull; Room: <strong>' + esc(d.room_number) + '</strong>' : ''}<br>
+          Payment: <strong style="text-transform:uppercase;">${esc(d.payment_method)}</strong> &bull; Staff: ${esc(d.staff_name)}
+        </div>
+        <div style="border-top:1px dashed #cbd5e1; border-bottom:1px dashed #cbd5e1; padding:0.55rem 0; margin-bottom:0.65rem;">${rows}</div>
+        <div style="display:flex; justify-content:space-between; font-size:1.05rem;">
+          <strong>TOTAL</strong>
+          <strong style="color:var(--accent);">${isComp ? '₦0 (COMPLIMENTARY)' : fmt(d.total_amount)}</strong>
+        </div>
+      `;
+      openModal('receiptModal');
     }
 
-    function printReceiptDocket(data) {
-      document.getElementById('docketReceiptNo').textContent = data.receipt_no;
-      document.getElementById('docketDate').textContent = data.date;
-      document.getElementById('docketGuest').textContent = data.customer_name;
-      document.getElementById('docketTable').textContent = data.table_number;
-      document.getElementById('docketChef').textContent = data.staff_name;
-      document.getElementById('docketPaymentMethod').textContent = data.payment_method.toUpperCase();
-      document.getElementById('docketTotalAmount').textContent = '₦' + numberFormat(data.total_amount);
+    // COMPLIMENTARY BREAKFAST QUICK LOG
+    document.getElementById('btnOpenBreakfastModal').addEventListener('click', () => openModal('breakfastModal'));
+    document.getElementById('bfPreset').addEventListener('change', (e) => {
+      document.getElementById('bfCustomDesc').style.display = (e.target.value === 'custom') ? 'block' : 'none';
+    });
+    document.getElementById('btnSubmitBreakfast').addEventListener('click', () => {
+      const room = document.getElementById('bfRoom').value.trim();
+      const guest = document.getElementById('bfGuest').value.trim();
+      const preset = document.getElementById('bfPreset').value;
+      const mealName = (preset === 'custom') ? document.getElementById('bfCustomDesc').value.trim() : preset;
+      const qty = Math.max(1, parseInt(document.getElementById('bfQty').value || '1', 10));
+      const staff = document.getElementById('bfStaff').value.trim() || 'Kitchen Cashier';
 
-      const tbody = document.getElementById('docketItemsBody');
-      tbody.innerHTML = '';
-      data.items.forEach(it => {
-        const tr = document.createElement('tr');
-        tr.innerHTML = `
-          <td>${it.name}</td>
-          <td style="text-align:center;">${it.qty}</td>
-          <td style="text-align:right;">₦${numberFormat(it.price)}</td>
-          <td style="text-align:right;">₦${numberFormat(it.total)}</td>
-        `;
-        tbody.appendChild(tr);
-      });
-
-      const docket = document.getElementById('kitchenReceiptDocket');
-      docket.style.display = 'block';
-      window.print();
-      docket.style.display = 'none';
-    }
-
-    /* RESTOCK FUNCTIONS */
-    function populateRestockSelect() {
-      const sel = document.getElementById('restockDishSelect');
-      sel.innerHTML = '';
-      products.forEach(p => {
-        const opt = document.createElement('option');
-        opt.value = p.id;
-        opt.textContent = p.name + ' (' + formatCategory(p.category) + ')';
-        sel.appendChild(opt);
-      });
-      updateRestockDishDetails();
-    }
-
-    function updateRestockDishDetails() {
-      const sel = document.getElementById('restockDishSelect');
-      const prod = products.find(p => p.id == sel.value);
-      if (prod) {
-        document.getElementById('restockCurrentStock').textContent = prod.current_stock + ' portions';
-        document.getElementById('restockUnitPrice').textContent = '₦' + numberFormat(prod.price);
-      }
-    }
-
-    function selectRestockAction(action) {
-      selectedRestockAction = action;
-      document.querySelectorAll('#restockActionGrid .restock-action-card').forEach(c => {
-        c.classList.remove('active');
-        if (c.getAttribute('data-action') === action) c.classList.add('active');
-      });
-
-      const lbl = document.getElementById('restockQtyLabel');
-      if (action === 'restock') {
-        lbl.textContent = 'Quantity of Portions to Add *';
-      } else if (action === 'spoilage') {
-        lbl.textContent = 'Quantity of Spoiled / Wasted Portions to Deduct *';
-      } else {
-        lbl.textContent = 'Exact Number of Available Portions (Admin) *';
-      }
-    }
-
-    function submitRestock() {
-      const prodId = document.getElementById('restockDishSelect').value;
-      const qty = parseInt(document.getElementById('restockQtyInput').value);
-
-      if (isNaN(qty) || qty <= 0) {
-        alert('Please enter a valid quantity.');
-        return;
-      }
+      if (!room || !guest || !mealName) { toast('Please enter Room Number, Guest Name, and Breakfast Meal.', true); return; }
 
       const fd = new FormData();
-      fd.append('action', 'kc_kitchen_update_stock');
+      fd.append('action', 'kc_kitchen_create_order');
       fd.append('token', sessionToken);
-      fd.append('product_id', prodId);
-      fd.append('action_type', selectedRestockAction);
-      fd.append('qty', qty);
+      fd.append('items', JSON.stringify([{ id: 0, name: mealName, category: 'breakfast', price: 0, qty, is_manual: true }]));
+      fd.append('payment_method', 'complimentary');
+      fd.append('is_complimentary', '1');
+      fd.append('customer_name', guest);
+      fd.append('room_number', room);
+      fd.append('table_number', 'Complimentary Breakfast');
+      fd.append('staff_name', staff);
 
       fetch(AJAX_URL, { method: 'POST', body: fd })
         .then(r => r.json())
         .then(res => {
-          if (res.success) {
-            alert(res.data.message);
-            closeModal('restockModal');
-            document.getElementById('restockQtyInput').value = '';
-            loadPosData();
-          } else {
-            alert('Restock Error: ' + (res.data ? res.data.message : 'Permission denied'));
-            if (res.data && res.data.require_admin) {
-              openAdminUnlockModal();
-            }
-          }
+          if (!res.success) { toast(res.data?.message || 'Error logging breakfast', true); return; }
+          closeModal('breakfastModal');
+          document.getElementById('bfRoom').value = '';
+          document.getElementById('bfGuest').value = '';
+          document.getElementById('bfQty').value = '1';
+          showReceipt(res.data);
+          loadPosData();
+          toast('Complimentary breakfast logged (₦0)!');
         });
-    }
+    });
 
-    /* DAILY RECONCILIATION SHEET */
-    function openLedgerModal() {
-      const fd = new FormData();
-      fd.append('action', 'kc_kitchen_get_daily_sheet');
-      fd.append('token', sessionToken);
-
-      fetch(AJAX_URL, { method: 'POST', body: fd })
-        .then(r => r.json())
-        .then(res => {
-          if (res.success) {
-            document.getElementById('sheetDateLabel').textContent = res.data.date;
-            document.getElementById('sheetTotalDishesSold').textContent = res.data.total_dishes_sold;
-            document.getElementById('sheetGrandRevenue').textContent = '₦' + numberFormat(res.data.grand_total_amount);
-
-            const tbody = document.getElementById('dailySheetTableBody');
-            tbody.innerHTML = '';
-            res.data.items.forEach(it => {
-              const tr = document.createElement('tr');
-              tr.innerHTML = `
-                <td><strong>${it.name}</strong></td>
-                <td>${formatCategory(it.category)}</td>
-                <td>₦${numberFormat(it.price)}</td>
-                <td>${it.opening_stock}</td>
-                <td>${it.new_stock}</td>
-                <td><strong>${it.total_stock}</strong></td>
-                <td style="color:#34d399; font-weight:bold;">${it.qty_sold}</td>
-                <td style="color:#f87171;">${it.breakage}</td>
-                <td><strong>${it.closing_stock}</strong></td>
-                <td style="font-family:'JetBrains Mono', monospace; font-weight:bold;">₦${numberFormat(it.amount)}</td>
-              `;
-              tbody.appendChild(tr);
-            });
-
-            openModal('ledgerModal');
-          }
-        });
-    }
-
-    function resetKitchenDay() {
-      if (!confirm('Are you sure you want to ARCHIVE today\'s kitchen sheet and ROLLOVER closing stock to tomorrow\'s opening stock? This is an irreversible daily reset.')) return;
-
-      const fd = new FormData();
-      fd.append('action', 'kc_kitchen_reset_day');
-      fd.append('token', sessionToken);
-
-      fetch(AJAX_URL, { method: 'POST', body: fd })
-        .then(r => r.json())
-        .then(res => {
-          if (res.success) {
-            alert(res.data.message);
-            closeModal('ledgerModal');
-            loadPosData();
-          } else {
-            alert(res.data ? res.data.message : 'Failed to reset day.');
-          }
-        });
-    }
-
-    function printDailySheet() {
-      window.print();
-    }
-
-    /* SHIFT HANDOVER */
-    function openShiftModal() {
-      const fd = new FormData();
-      fd.append('action', 'kc_kitchen_get_active_shift');
-      fd.append('token', sessionToken);
-
-      fetch(AJAX_URL, { method: 'POST', body: fd })
-        .then(r => r.json())
-        .then(res => {
-          if (res.success) {
-            document.getElementById('shiftCodeTitle').textContent = res.data.shift_code;
-            document.getElementById('shiftTotalSalesVal').textContent = '₦' + numberFormat(res.data.total_sales);
-            document.getElementById('shiftTotalDishesVal').textContent = res.data.total_dishes_sold;
-            document.getElementById('shiftPosSalesVal').textContent = '₦' + numberFormat(res.data.pos_sales);
-            document.getElementById('shiftCashSalesVal').textContent = '₦' + numberFormat(res.data.cash_sales);
-            openModal('shiftModal');
-          }
-        });
-    }
-
-    function submitCloseShift() {
-      const outStaff = document.getElementById('shiftOutgoingStaff').value.trim();
-      const inStaff = document.getElementById('shiftIncomingStaff').value.trim();
-      const notes = document.getElementById('shiftNotes').value.trim();
-
-      if (!inStaff) {
-        alert('Please enter the name of the incoming chef taking over.');
-        return;
-      }
-
-      const fd = new FormData();
-      fd.append('action', 'kc_kitchen_close_shift');
-      fd.append('token', sessionToken);
-      fd.append('outgoing_staff', outStaff);
-      fd.append('incoming_staff', inStaff);
-      fd.append('notes', notes);
-
-      fetch(AJAX_URL, { method: 'POST', body: fd })
-        .then(r => r.json())
-        .then(res => {
-          if (res.success) {
-            alert(res.data.message);
-            closeModal('shiftModal');
-            loadPosData();
-          } else {
-            alert(res.data ? res.data.message : 'Error closing shift.');
-          }
-        });
-    }
-
-    function openShiftHistoryModal() {
-      const fd = new FormData();
-      fd.append('action', 'kc_kitchen_get_shift_history');
-      fd.append('token', sessionToken);
-
-      fetch(AJAX_URL, { method: 'POST', body: fd })
-        .then(r => r.json())
-        .then(res => {
-          if (res.success) {
-            const tbody = document.getElementById('shiftHistoryTableBody');
-            tbody.innerHTML = '';
-            res.data.forEach(s => {
-              const tr = document.createElement('tr');
-              tr.innerHTML = `
-                <td><strong>${s.shift_code}</strong></td>
-                <td>${s.staff_name}</td>
-                <td>${s.incoming_staff || '—'}</td>
-                <td>${s.total_orders}</td>
-                <td>₦${numberFormat(s.total_sales)}</td>
-                <td><span class="pos-badge">${s.status}</span></td>
-                <td>${s.end_time || s.start_time}</td>
-              `;
-              tbody.appendChild(tr);
-            });
-            openModal('shiftHistoryModal');
-          }
-        });
-    }
-
-    /* MONTHLY REPORT */
-    function openMonthlyReportModal() {
-      if (currentRole !== 'admin') {
-        openAdminUnlockModal();
-        return;
-      }
-      loadMonthlyReport();
-      openModal('monthlyReportModal');
-    }
-
-    function loadMonthlyReport() {
-      const m = document.getElementById('monthlySelect').value;
-      const fd = new FormData();
-      fd.append('action', 'kc_kitchen_get_monthly_report');
-      fd.append('token', sessionToken);
-      fd.append('month', m);
-
-      fetch(AJAX_URL, { method: 'POST', body: fd })
-        .then(r => r.json())
-        .then(res => {
-          if (res.success) {
-            document.getElementById('monthlyRevenueVal').textContent = '₦' + numberFormat(res.data.total_revenue);
-            document.getElementById('monthlyOrdersVal').textContent = res.data.total_orders;
-
-            const pt = res.data.payment_totals;
-            document.getElementById('monthlyPaymentBreakdown').innerHTML = `
-              POS: ₦${numberFormat(pt.pos || 0)} &bull; Cash: ₦${numberFormat(pt.cash || 0)}<br>
-              Transfer: ₦${numberFormat(pt.transfer || 0)} &bull; Room: ₦${numberFormat(pt.room || 0)}
-            `;
-
-            const topGrid = document.getElementById('monthlyTopDishes');
-            topGrid.innerHTML = '';
-            for (const [dish, count] of Object.entries(res.data.dish_quantities || {})) {
-              const div = document.createElement('div');
-              div.style = 'background:#162032; padding:0.5rem 0.75rem; border-radius:6px; font-size:0.8rem; display:flex; justify-content:space-between;';
-              div.innerHTML = `<span>${dish}</span> <strong style="color:#f59e0b;">${count} portions</strong>`;
-              topGrid.appendChild(div);
-            }
-          }
-        });
-    }
-
-    /* ADD DISH (ADMIN) */
-    function openAddDishModal() {
-      if (currentRole !== 'admin') {
-        openAdminUnlockModal();
-        return;
-      }
-      openModal('addDishModal');
-    }
-
-    function submitAddDish() {
-      const name = document.getElementById('newDishName').value.trim();
-      const cat = document.getElementById('newDishCategory').value;
-      const price = parseFloat(document.getElementById('newDishPrice').value);
-      const stock = parseInt(document.getElementById('newDishOpeningStock').value);
-
-      if (!name || isNaN(price) || price <= 0) {
-        alert('Please enter a valid dish name and price.');
-        return;
-      }
+    // MENU & PRICE EDITOR
+    document.getElementById('btnAddNewFood').addEventListener('click', () => {
+      const name = document.getElementById('newFoodName').value.trim();
+      const cat = document.getElementById('newFoodCat').value;
+      const price = document.getElementById('newFoodPrice').value;
+      const stock = document.getElementById('newFoodStock').value;
+      if (!name || price === '') { toast('Enter food name and price.', true); return; }
 
       const fd = new FormData();
       fd.append('action', 'kc_kitchen_add_product');
@@ -1796,99 +1269,264 @@ $site_home = home_url('/');
       fd.append('name', name);
       fd.append('category', cat);
       fd.append('price', price);
-      fd.append('opening_stock', stock || 10);
+      fd.append('opening_stock', stock);
 
       fetch(AJAX_URL, { method: 'POST', body: fd })
         .then(r => r.json())
         .then(res => {
-          if (res.success) {
-            alert(res.data.message);
-            closeModal('addDishModal');
-            document.getElementById('newDishName').value = '';
-            document.getElementById('newDishPrice').value = '';
-            loadPosData();
-          } else {
-            alert(res.data ? res.data.message : 'Error adding dish.');
-          }
+          if (!res.success) { toast(res.data?.message || 'Could not add item', true); return; }
+          document.getElementById('newFoodName').value = '';
+          document.getElementById('newFoodPrice').value = '';
+          toast(res.data.message);
+          loadPosData();
+        });
+    });
+
+    function renderEditMenuTable() {
+      const q = (document.getElementById('editMenuSearch').value || '').toLowerCase();
+      const list = products.filter(p => !q || p.name.toLowerCase().includes(q));
+      const tbody = document.getElementById('editMenuTableBody');
+      if (!list.length) {
+        tbody.innerHTML = '<tr><td colspan="5">No dishes found.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = list.map(p => `
+        <tr>
+          <td><input type="text" class="input" id="ed_name_${p.id}" value="${esc(p.name)}"></td>
+          <td>
+            <select class="select" id="ed_cat_${p.id}">
+              ${['grills','mains','soups','breakfast','sides'].map(c => `<option value="${c}" ${p.category === c ? 'selected' : ''}>${c}</option>`).join('')}
+            </select>
+          </td>
+          <td><input type="number" class="input" id="ed_price_${p.id}" value="${p.price}" min="0" step="100" style="width:110px;"></td>
+          <td><input type="number" class="input" id="ed_stock_${p.id}" value="${p.current_stock}" min="0" style="width:85px;"></td>
+          <td style="white-space:nowrap;">
+            <button type="button" class="btn btn-green btn-sm" onclick="saveMenuEdit(${p.id})">Save</button>
+            <button type="button" class="btn btn-danger btn-sm" onclick="deleteMenuItem(${p.id}, '${esc(p.name)}')">Del</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+    document.getElementById('editMenuSearch').addEventListener('input', renderEditMenuTable);
+
+    window.saveMenuEdit = function(id) {
+      const fd = new FormData();
+      fd.append('action', 'kc_kitchen_admin_edit_product');
+      fd.append('token', sessionToken);
+      fd.append('product_id', id);
+      fd.append('name', document.getElementById('ed_name_' + id).value.trim());
+      fd.append('category', document.getElementById('ed_cat_' + id).value);
+      fd.append('price', document.getElementById('ed_price_' + id).value);
+      fd.append('current_stock', document.getElementById('ed_stock_' + id).value);
+      fetch(AJAX_URL, { method: 'POST', body: fd })
+        .then(r => r.json())
+        .then(res => {
+          if (!res.success) { toast(res.data?.message || 'Save failed', true); return; }
+          toast(res.data.message);
+          loadPosData();
+        });
+    };
+
+    window.deleteMenuItem = function(id, name) {
+      if (!confirm('Remove "' + name + '" from Kitchen Menu?')) return;
+      const fd = new FormData();
+      fd.append('action', 'kc_kitchen_delete_product');
+      fd.append('token', sessionToken);
+      fd.append('product_id', id);
+      fetch(AJAX_URL, { method: 'POST', body: fd })
+        .then(r => r.json())
+        .then(res => {
+          if (res.success) { toast(res.data.message); loadPosData(); }
+        });
+    };
+
+    // PRIVATE RAW STOCKS & LOW STOCK STORE
+    function checkRawStoreLock() {
+      document.getElementById('rawStockLockCard').style.display = rawUnlocked ? 'none' : 'block';
+      document.getElementById('rawStockContent').style.display = rawUnlocked ? 'block' : 'none';
+      if (rawUnlocked) loadRawStocks();
+    }
+
+    document.getElementById('btnUnlockRawStore').addEventListener('click', () => {
+      const p = document.getElementById('rawStorePinInput').value.trim();
+      if (p === '1122' || p === '5957' || p === '1613') {
+        rawUnlocked = true;
+        sessionStorage.setItem('kc_kitchen_raw_unlocked', '1');
+        document.getElementById('rawStorePinInput').value = '';
+        checkRawStoreLock();
+        toast('Private Kitchen Raw Stock Store unlocked.');
+      } else {
+        toast('Invalid Store PIN.', true);
+      }
+    });
+    document.getElementById('btnLockRawStore').addEventListener('click', () => {
+      rawUnlocked = false;
+      sessionStorage.removeItem('kc_kitchen_raw_unlocked');
+      checkRawStoreLock();
+    });
+
+    function loadRawStocks(silent = false) {
+      const fd = new FormData();
+      fd.append('action', 'kc_kitchen_get_raw_stocks');
+      fd.append('token', sessionToken);
+      fetch(AJAX_URL, { method: 'POST', body: fd })
+        .then(r => r.json())
+        .then(res => {
+          if (!res.success) return;
+          rawItems = res.data.items || [];
+          const lowCount = res.data.low_stock_count || 0;
+          const badge = document.getElementById('navLowStockBadge');
+          badge.textContent = lowCount;
+          badge.style.display = lowCount > 0 ? 'inline-block' : 'none';
+          if (silent && !rawUnlocked) return;
+          document.getElementById('rawKpiTotal').textContent = res.data.total_items || 0;
+          document.getElementById('rawKpiLow').textContent = lowCount;
+          document.getElementById('rawKpiValue').textContent = fmt(res.data.total_value || 0);
+          renderRawStockTable();
         });
     }
 
-    /* ORDERS MODAL */
-    function openOrdersModal() {
+    function renderRawStockTable() {
+      const q = (document.getElementById('rawSearchInput').value || '').toLowerCase();
+      const list = rawItems.filter(r => {
+        const fOk = (rawFilter === 'all') || (rawFilter === 'low' && r.is_low);
+        const qOk = !q || r.name.toLowerCase().includes(q) || r.category.toLowerCase().includes(q);
+        return fOk && qOk;
+      });
+      const tbody = document.getElementById('rawStockTableBody');
+      if (!list.length) {
+        tbody.innerHTML = '<tr><td colspan="7">No raw stock items matching filter.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = list.map(r => `
+        <tr>
+          <td><strong>${esc(r.name)}</strong><br><span style="font-size:0.72rem; color:var(--muted);">Unit Cost: ${fmt(r.unit_cost)} &bull; By: ${esc(r.last_updated_by)}</span></td>
+          <td>${esc(r.category)}</td>
+          <td><strong>${r.current_qty} ${esc(r.unit)}</strong></td>
+          <td>≤ ${r.min_threshold} ${esc(r.unit)}</td>
+          <td>${r.is_low ? '<span class="pill pill-low">⚠️ LOW STOCK</span>' : '<span class="pill pill-ok">In Stock</span>'}</td>
+          <td style="white-space:nowrap;">
+            <button type="button" class="btn btn-outline btn-sm" onclick="adjustRaw(${r.id}, -1)">-1 Used</button>
+            <button type="button" class="btn btn-green btn-sm" onclick="adjustRaw(${r.id}, 1)">+1 In</button>
+            <button type="button" class="btn btn-green btn-sm" onclick="adjustRaw(${r.id}, 5)">+5</button>
+          </td>
+          <td><button type="button" class="btn btn-danger btn-sm" onclick="deleteRaw(${r.id}, '${esc(r.name)}')">Del</button></td>
+        </tr>
+      `).join('');
+    }
+
+    document.querySelectorAll('.cat-pill[data-rawfilter]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.cat-pill[data-rawfilter]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        rawFilter = btn.getAttribute('data-rawfilter');
+        renderRawStockTable();
+      });
+    });
+    document.getElementById('rawSearchInput').addEventListener('input', renderRawStockTable);
+
+    document.getElementById('btnAddRawStock').addEventListener('click', () => {
+      const name = document.getElementById('rawName').value.trim();
+      if (!name) { toast('Enter raw ingredient name.', true); return; }
+      const fd = new FormData();
+      fd.append('action', 'kc_kitchen_save_raw_stock');
+      fd.append('token', sessionToken);
+      fd.append('name', name);
+      fd.append('category', document.getElementById('rawCat').value);
+      fd.append('unit', document.getElementById('rawUnit').value.trim() || 'kg');
+      fd.append('current_qty', document.getElementById('rawQty').value);
+      fd.append('min_threshold', document.getElementById('rawMin').value);
+      fd.append('unit_cost', document.getElementById('rawCost').value);
+      fd.append('staff_name', document.getElementById('orderStaffName').value.trim() || 'Kitchen Store');
+      fetch(AJAX_URL, { method: 'POST', body: fd })
+        .then(r => r.json())
+        .then(res => {
+          if (!res.success) { toast(res.data?.message || 'Error', true); return; }
+          document.getElementById('rawName').value = '';
+          toast(res.data.message);
+          loadRawStocks();
+        });
+    });
+
+    window.adjustRaw = function(id, delta) {
+      const fd = new FormData();
+      fd.append('action', 'kc_kitchen_adjust_raw_stock');
+      fd.append('token', sessionToken);
+      fd.append('id', id);
+      fd.append('delta', delta);
+      fd.append('staff_name', document.getElementById('orderStaffName').value.trim() || 'Kitchen Store');
+      fetch(AJAX_URL, { method: 'POST', body: fd })
+        .then(r => r.json())
+        .then(res => { if (res.success) { toast(res.data.message); loadRawStocks(); } });
+    };
+
+    window.deleteRaw = function(id, name) {
+      if (!confirm('Remove "' + name + '" from Private Raw Stock?')) return;
+      const fd = new FormData();
+      fd.append('action', 'kc_kitchen_delete_raw_stock');
+      fd.append('token', sessionToken);
+      fd.append('id', id);
+      fetch(AJAX_URL, { method: 'POST', body: fd })
+        .then(r => r.json())
+        .then(res => { if (res.success) { toast(res.data.message); loadRawStocks(); } });
+    };
+
+    // MONTHLY REPORT
+    function loadMonthlyReport() {
+      const month = document.getElementById('kitchenReportMonth').value;
       const fd = new FormData();
       fd.append('action', 'kc_kitchen_get_monthly_report');
       fd.append('token', sessionToken);
-      fd.append('month', new Date().toISOString().slice(0, 7));
-
+      fd.append('month', month);
       fetch(AJAX_URL, { method: 'POST', body: fd })
         .then(r => r.json())
         .then(res => {
-          if (res.success) {
-            const tbody = document.getElementById('ordersTableBody');
-            tbody.innerHTML = '';
-            res.data.orders.forEach(o => {
-              const items = JSON.parse(o.items_json || '[]');
-              const itemSummary = items.map(i => i.qty + 'x ' + i.name).join(', ');
-              const tr = document.createElement('tr');
-              tr.innerHTML = `
-                <td><strong>${o.receipt_no}</strong></td>
-                <td>${o.customer_name} (${o.table_number})</td>
-                <td style="max-width:250px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${itemSummary}">${itemSummary}</td>
-                <td style="color:#f59e0b; font-weight:bold; font-family:'JetBrains Mono', monospace;">₦${numberFormat(o.total_amount)}</td>
-                <td><span class="pos-badge">${o.payment_method.toUpperCase()}</span></td>
-                <td>${o.staff_name}</td>
-                <td>${o.created_at}</td>
-              `;
-              tbody.appendChild(tr);
-            });
-            openModal('ordersModal');
-          }
+          if (!res.success) return;
+          const d = res.data;
+          document.getElementById('repMonthTitle').textContent = d.month_label;
+          document.getElementById('repGenDate').textContent = 'Generated: ' + d.generated_at;
+          document.getElementById('repPaidRev').textContent = fmt(d.paid_revenue);
+          document.getElementById('repPaidOrders').textContent = `${d.paid_orders} paid orders`;
+          document.getElementById('repPaidItems').textContent = d.paid_items;
+          document.getElementById('repAvgOrder').textContent = 'Avg Order: ' + fmt(d.avg_order_value);
+          document.getElementById('repCompMeals').textContent = d.complimentary_meals;
+          document.getElementById('repCompOrders').textContent = `${d.complimentary_orders} rooms served (₦0 billed)`;
+          document.getElementById('repRawLow').textContent = `${d.raw_stock_summary.low_stock_count} Low`;
+          document.getElementById('repRawTotal').textContent = `of ${d.raw_stock_summary.total_items} raw items`;
+
+          document.getElementById('repPmPos').textContent = fmt(d.payment_totals.pos);
+          document.getElementById('repPmCash').textContent = fmt(d.payment_totals.cash);
+          document.getElementById('repPmTransfer').textContent = fmt(d.payment_totals.transfer);
+          document.getElementById('repPmRoom').textContent = fmt(d.payment_totals.room);
+
+          document.getElementById('repTopDishesBody').innerHTML = (d.top_dishes && d.top_dishes.length)
+            ? d.top_dishes.map((x, i) => `<tr><td>${i + 1}</td><td><strong>${esc(x.name)}</strong></td><td>${x.qty}</td><td><strong>${fmt(x.revenue)}</strong></td></tr>`).join('')
+            : '<tr><td colspan="4">No paid sales in this month.</td></tr>';
+
+          document.getElementById('repCompLogBody').innerHTML = (d.complimentary_log && d.complimentary_log.length)
+            ? d.complimentary_log.map(c => `<tr><td>${esc(c.date)}</td><td><strong>${esc(c.room)}</strong></td><td>${esc(c.guest)}</td><td>${esc(c.items)}</td><td>${esc(c.staff)}</td></tr>`).join('')
+            : '<tr><td colspan="5">No complimentary breakfasts logged in this month.</td></tr>';
+
+          document.getElementById('repRawLowBody').innerHTML = (d.raw_stock_summary.low_items && d.raw_stock_summary.low_items.length)
+            ? d.raw_stock_summary.low_items.map(r => `<tr><td><strong>${esc(r.name)}</strong></td><td>${esc(r.category)}</td><td style="color:var(--red); font-weight:700;">${r.current_qty} ${esc(r.unit)}</td><td>≤ ${r.min_threshold} ${esc(r.unit)}</td></tr>`).join('')
+            : '<tr><td colspan="4" style="color:var(--green); font-weight:600;">All kitchen raw stocks are well stocked.</td></tr>';
+
+          document.getElementById('repDailyBody').innerHTML = (d.daily_breakdown && d.daily_breakdown.length)
+            ? d.daily_breakdown.map(day => `<tr><td><strong>${esc(day.date)}</strong></td><td>${day.paid_orders}</td><td>${day.comp_orders}</td><td><strong>${fmt(day.revenue)}</strong></td></tr>`).join('')
+            : '<tr><td colspan="4">No orders in this month.</td></tr>';
         });
     }
 
-    /* ADMIN PIN AUTHORIZATION (1122) */
-    function openAdminUnlockModal() {
-      document.getElementById('adminPinInput').value = '';
-      openModal('adminUnlockModal');
-      document.getElementById('adminPinInput').focus();
-    }
+    document.getElementById('btnLoadMonthlyReport').addEventListener('click', loadMonthlyReport);
+    document.getElementById('kitchenReportMonth').addEventListener('change', loadMonthlyReport);
+    document.getElementById('btnPrintKitchenReport').addEventListener('click', () => window.print());
 
-    function submitAdminUnlock() {
-      const pin = document.getElementById('adminPinInput').value.trim();
-      if (!pin) return;
-
-      const fd = new FormData();
-      fd.append('action', 'kc_kitchen_verify_pin');
-      fd.append('pin', pin);
-
-      fetch(AJAX_URL, { method: 'POST', body: fd })
-        .then(r => r.json())
-        .then(res => {
-          if (res.success) {
-            sessionToken = res.data.token;
-            currentRole = res.data.role;
-            sessionStorage.setItem('kc_kitchen_token', sessionToken);
-            sessionStorage.setItem('kc_kitchen_role', currentRole);
-            updateRoleUI();
-            closeModal('adminUnlockModal');
-            alert(res.data.message);
-            loadPosData();
-          } else {
-            alert('Invalid PIN. Access Denied.');
-          }
-        });
-    }
-
-    /* MODAL HELPERS */
-    function openModal(id) {
-      document.getElementById(id).classList.add('open');
-    }
-    function closeModal(id) {
-      document.getElementById(id).classList.remove('open');
-    }
-
-    function numberFormat(num) {
-      return Number(num).toLocaleString('en-US');
+    // INIT
+    if (sessionToken) {
+      document.getElementById('pinOverlay').style.display = 'none';
+      document.getElementById('roleLabel').textContent = (currentRole === 'admin' ? '👑 Manager / Admin' : '👤 Kitchen Cashier') + ' • RC 1513032';
+      loadPosData();
+      loadRawStocks(true);
     }
   </script>
 </body>

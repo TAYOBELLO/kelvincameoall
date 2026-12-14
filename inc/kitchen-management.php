@@ -117,10 +117,81 @@ function kc_kitchen_init_db() {
     ) $charset_collate;";
     dbDelta($sql_shifts);
 
+    // 5. Private Kitchen Raw Stocks & Pantry Inventory Table
+    $table_raw = $wpdb->prefix . 'kc_kitchen_raw_stocks';
+    $sql_raw = "CREATE TABLE IF NOT EXISTS $table_raw (
+        id bigint(20) NOT NULL AUTO_INCREMENT,
+        name varchar(140) NOT NULL,
+        category varchar(60) NOT NULL DEFAULT 'Grains & Staples',
+        unit varchar(30) NOT NULL DEFAULT 'kg',
+        current_qty decimal(10,2) NOT NULL DEFAULT '0.00',
+        min_threshold decimal(10,2) NOT NULL DEFAULT '5.00',
+        unit_cost decimal(12,2) NOT NULL DEFAULT '0.00',
+        last_updated_by varchar(80) DEFAULT 'Kitchen Store',
+        notes varchar(255) DEFAULT '',
+        is_active tinyint(1) NOT NULL DEFAULT '1',
+        created_at datetime DEFAULT CURRENT_TIMESTAMP,
+        updated_at datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        PRIMARY KEY (id),
+        KEY category_idx (category),
+        KEY active_idx (is_active)
+    ) $charset_collate;";
+    dbDelta($sql_raw);
+
     kc_kitchen_seed_initial_products();
+    kc_kitchen_seed_initial_raw_stocks();
 }
 add_action('after_switch_theme', 'kc_kitchen_init_db');
 add_action('admin_init', 'kc_kitchen_init_db');
+
+/**
+ * Seed Initial Kitchen Raw Stock Items (Private Store Inventory)
+ */
+function kc_kitchen_seed_initial_raw_stocks() {
+    global $wpdb;
+    $table = $wpdb->prefix . 'kc_kitchen_raw_stocks';
+    if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table)) !== $table) {
+        return;
+    }
+    if ((int) $wpdb->get_var("SELECT COUNT(*) FROM $table") > 0) {
+        return;
+    }
+
+    $defaults = array(
+        array('Parboiled Rice (50kg Bag)', 'Grains & Staples', 'bags', 4, 2, 75000),
+        array('Vegetable Cooking Oil (25L Keg)', 'Oils & Condiments', 'kegs', 3, 1, 52000),
+        array('Red Palm Oil (Litres)', 'Oils & Condiments', 'litres', 15, 5, 2200),
+        array('Fresh Eggs (Crates)', 'Breakfast Supplies', 'crates', 8, 3, 5500),
+        array('Sliced Bread (Loaves)', 'Breakfast Supplies', 'loaves', 10, 4, 1500),
+        array('Tea / Coffee / Milk / Sugar Pack', 'Breakfast Supplies', 'packs', 12, 4, 4500),
+        array('Frozen Chicken (Cartons)', 'Proteins & Meat', 'cartons', 4, 2, 48000),
+        array('Fresh Catfish (Pieces)', 'Proteins & Meat', 'pcs', 20, 8, 3500),
+        array('Beef / Goat Meat (kg)', 'Proteins & Meat', 'kg', 18, 6, 7000),
+        array('Yam Tubers', 'Produce & Veggies', 'tubers', 15, 5, 3000),
+        array('Ripe Plantain (Bunches)', 'Produce & Veggies', 'bunches', 6, 2, 6000),
+        array('Fresh Tomatoes & Pepper (Basket)', 'Produce & Veggies', 'baskets', 3, 1, 18000),
+        array('Indomie / Noodles (Cartons)', 'Grains & Staples', 'cartons', 5, 2, 11500),
+        array('Seasoning & Spices Pack', 'Oils & Condiments', 'packs', 10, 3, 3500),
+        array('Cooking Gas (12.5kg Cylinder)', 'Gas & Utilities', 'cylinders', 3, 1, 16000),
+    );
+
+    foreach ($defaults as $d) {
+        $wpdb->insert(
+            $table,
+            array(
+                'name'            => $d[0],
+                'category'        => $d[1],
+                'unit'            => $d[2],
+                'current_qty'     => $d[3],
+                'min_threshold'   => $d[4],
+                'unit_cost'       => $d[5],
+                'last_updated_by' => 'System Seed',
+                'is_active'       => 1,
+            ),
+            array('%s', '%s', '%s', '%f', '%f', '%f', '%s', '%d')
+        );
+    }
+}
 
 /**
  * Seed Initial Authentic Nigerian Food Menu & Kitchen Inventory
@@ -255,10 +326,10 @@ function kc_kitchen_ajax_verify_pin() {
             'role'    => 'admin',
             'token'   => $token,
         ));
-    } elseif ($pin === $staff_pin || $pin === '1613') {
+    } elseif ($pin === $staff_pin || $pin === '1613' || $pin === '5957') {
         $token = wp_create_nonce('kc_kitchen_staff_session');
         wp_send_json_success(array(
-            'message' => 'Kitchen Staff Access Granted (Orders & Restock Mode)',
+            'message' => 'Kitchen Cashier Access Granted',
             'role'    => 'staff',
             'token'   => $token,
         ));
@@ -432,51 +503,72 @@ function kc_kitchen_ajax_create_order() {
         wp_send_json_error(array('message' => 'No dishes in cart. Please select items to checkout.'));
     }
 
-    $payment_method = sanitize_text_field($_POST['payment_method'] ?? 'pos');
-    $staff_name     = sanitize_text_field($_POST['staff_name'] ?? 'Kitchen Chef');
-    $customer_name  = sanitize_text_field($_POST['customer_name'] ?? 'Walk-in Guest');
-    $table_number   = sanitize_text_field($_POST['table_number'] ?? 'Restaurant Table');
-    $room_number    = sanitize_text_field($_POST['room_number'] ?? '');
+    $payment_method   = sanitize_text_field($_POST['payment_method'] ?? 'pos');
+    $staff_name       = sanitize_text_field($_POST['staff_name'] ?? 'Kitchen Cashier');
+    $customer_name    = sanitize_text_field($_POST['customer_name'] ?? 'Walk-in Guest');
+    $table_number     = sanitize_text_field($_POST['table_number'] ?? 'Restaurant Table');
+    $room_number      = sanitize_text_field($_POST['room_number'] ?? '');
+    $is_complimentary = ($payment_method === 'complimentary') || !empty($_POST['is_complimentary']);
+
+    if ($is_complimentary) {
+        $payment_method = 'complimentary';
+        if (empty($table_number) || $table_number === 'Restaurant Table') {
+            $table_number = 'Complimentary Breakfast';
+        }
+    }
 
     $total_amount = 0;
     $total_items  = 0;
     $processed_items = array();
 
-    // Verify stock and calculate totals
+    // Process both catalog dishes and manual/custom orders (with optional custom price override)
     foreach ($items as $item) {
-        $prod_id = (int) ($item['id'] ?? 0);
-        $qty     = (int) ($item['qty'] ?? 1);
+        $prod_id   = (int) ($item['id'] ?? 0);
+        $qty       = max(1, (int) ($item['qty'] ?? 1));
+        $is_manual = !empty($item['is_manual']) || $prod_id <= 0;
 
-        if ($qty <= 0) continue;
+        if ($is_manual) {
+            $item_name = sanitize_text_field($item['name'] ?? 'Custom Kitchen Order');
+            $item_cat  = sanitize_text_field($item['category'] ?? 'custom');
+            $line_price = $is_complimentary ? 0.0 : max(0.0, (float) ($item['price'] ?? 0));
+            $line_total = $line_price * $qty;
+            $total_amount += $line_total;
+            $total_items  += $qty;
+
+            $processed_items[] = array(
+                'id'            => 0,
+                'name'          => $item_name,
+                'category'      => $item_cat,
+                'price'         => $line_price,
+                'qty'           => $qty,
+                'total'         => $line_total,
+                'is_manual'     => true,
+                'complimentary' => $is_complimentary,
+            );
+            continue;
+        }
 
         $product = $wpdb->get_row($wpdb->prepare("SELECT * FROM $table_products WHERE id = %d AND is_active = 1", $prod_id), ARRAY_A);
         if (!$product) {
             wp_send_json_error(array('message' => 'Dish not found or no longer available on menu.'));
         }
 
-        if ($product['current_stock'] < $qty) {
-            wp_send_json_error(array(
-                'message' => sprintf(
-                    'Insufficient stock for %s. Available portions: %d, Requested: %d.',
-                    $product['name'],
-                    $product['current_stock'],
-                    $qty
-                )
-            ));
-        }
-
-        $line_price = (float) $product['price'];
+        // Allow cashier custom price override if provided; complimentary orders always bill 0
+        $override_price = (isset($item['price']) && is_numeric($item['price'])) ? (float) $item['price'] : (float) $product['price'];
+        $line_price = $is_complimentary ? 0.0 : max(0.0, $override_price);
         $line_total = $line_price * $qty;
         $total_amount += $line_total;
         $total_items  += $qty;
 
         $processed_items[] = array(
-            'id'       => $product['id'],
-            'name'     => $product['name'],
-            'category' => $product['category'],
-            'price'    => $line_price,
-            'qty'      => $qty,
-            'total'    => $line_total,
+            'id'            => (int) $product['id'],
+            'name'          => $product['name'],
+            'category'      => $product['category'],
+            'price'         => $line_price,
+            'qty'           => $qty,
+            'total'         => $line_total,
+            'is_manual'     => false,
+            'complimentary' => $is_complimentary,
         );
     }
 
@@ -484,19 +576,21 @@ function kc_kitchen_ajax_create_order() {
         wp_send_json_error(array('message' => 'No valid items in order.'));
     }
 
-    // Deduct stock
+    // Deduct stock for catalog items (never go below 0 so cashier is never blocked mid-rush)
     foreach ($processed_items as $p) {
-        $wpdb->query(
-            $wpdb->prepare(
-                "UPDATE $table_products 
-                 SET current_stock = current_stock - %d, 
-                     total_sold = total_sold + %d 
-                 WHERE id = %d",
-                $p['qty'],
-                $p['qty'],
-                $p['id']
-            )
-        );
+        if (!empty($p['id']) && $p['id'] > 0) {
+            $wpdb->query(
+                $wpdb->prepare(
+                    "UPDATE $table_products 
+                     SET current_stock = GREATEST(0, current_stock - %d), 
+                         total_sold = total_sold + %d 
+                     WHERE id = %d",
+                    $p['qty'],
+                    $p['qty'],
+                    $p['id']
+                )
+            );
+        }
     }
 
     // Generate Kitchen Receipt Code
@@ -627,11 +721,11 @@ add_action('wp_ajax_kc_kitchen_update_stock', 'kc_kitchen_ajax_update_stock');
 add_action('wp_ajax_nopriv_kc_kitchen_update_stock', 'kc_kitchen_ajax_update_stock');
 
 /**
- * AJAX: Admin Edit Product Details
+ * AJAX: Edit Product / Foodstuff Name, Category, Price & Stock (Cashier & Admin)
  */
 function kc_kitchen_ajax_admin_edit_product() {
-    if (!kc_kitchen_verify_admin_session()) {
-        wp_send_json_error(array('message' => 'Admin authorization required (PIN: 1122).'), 403);
+    if (!kc_kitchen_verify_staff_session()) {
+        wp_send_json_error(array('message' => 'Session expired. Please sign in again.'), 403);
     }
 
     global $wpdb;
@@ -639,12 +733,12 @@ function kc_kitchen_ajax_admin_edit_product() {
 
     $prod_id  = (int) ($_POST['product_id'] ?? 0);
     $name     = sanitize_text_field($_POST['name'] ?? '');
-    $category = sanitize_text_field($_POST['category'] ?? '');
+    $category = sanitize_text_field($_POST['category'] ?? 'mains');
     $price    = (float) ($_POST['price'] ?? 0);
-    $stock    = (int) ($_POST['current_stock'] ?? 0);
+    $stock    = max(0, (int) ($_POST['current_stock'] ?? 0));
 
-    if (empty($name) || $price <= 0) {
-        wp_send_json_error(array('message' => 'Valid dish name and price are required.'));
+    if (empty($name) || $price < 0) {
+        wp_send_json_error(array('message' => 'Valid food name and non-negative price are required.'));
     }
 
     $wpdb->update(
@@ -660,17 +754,17 @@ function kc_kitchen_ajax_admin_edit_product() {
         array('%d')
     );
 
-    wp_send_json_success(array('message' => sprintf('Updated %s successfully.', $name)));
+    wp_send_json_success(array('message' => sprintf('Updated %s (₦%s) successfully.', $name, number_format($price))));
 }
 add_action('wp_ajax_kc_kitchen_admin_edit_product', 'kc_kitchen_ajax_admin_edit_product');
 add_action('wp_ajax_nopriv_kc_kitchen_admin_edit_product', 'kc_kitchen_ajax_admin_edit_product');
 
 /**
- * AJAX: Add New Menu Item
+ * AJAX: Add New Menu Item / Foodstuff (Cashier & Admin)
  */
 function kc_kitchen_ajax_add_product() {
-    if (!kc_kitchen_verify_admin_session()) {
-        wp_send_json_error(array('message' => 'Admin authorization required to add new menu items.'), 403);
+    if (!kc_kitchen_verify_staff_session()) {
+        wp_send_json_error(array('message' => 'Session expired. Please sign in again.'), 403);
     }
 
     global $wpdb;
@@ -679,10 +773,10 @@ function kc_kitchen_ajax_add_product() {
     $name          = sanitize_text_field($_POST['name'] ?? '');
     $category      = sanitize_text_field($_POST['category'] ?? 'grills');
     $price         = (float) ($_POST['price'] ?? 0);
-    $opening_stock = (int) ($_POST['opening_stock'] ?? 10);
+    $opening_stock = max(0, (int) ($_POST['opening_stock'] ?? 15));
 
-    if (empty($name) || $price <= 0) {
-        wp_send_json_error(array('message' => 'Please enter a valid dish name and price.'));
+    if (empty($name) || $price < 0) {
+        wp_send_json_error(array('message' => 'Please enter a valid dish/foodstuff name and price.'));
     }
 
     $insert = $wpdb->insert(
@@ -702,7 +796,7 @@ function kc_kitchen_ajax_add_product() {
     );
 
     if ($insert === false) {
-        wp_send_json_error(array('message' => 'Failed to add dish to database.'));
+        wp_send_json_error(array('message' => 'Failed to add item to kitchen menu.'));
     }
 
     wp_send_json_success(array('message' => sprintf('%s added to Kitchen Menu!', $name)));
@@ -714,8 +808,8 @@ add_action('wp_ajax_nopriv_kc_kitchen_add_product', 'kc_kitchen_ajax_add_product
  * AJAX: Delete / Deactivate Menu Item
  */
 function kc_kitchen_ajax_delete_product() {
-    if (!kc_kitchen_verify_admin_session()) {
-        wp_send_json_error(array('message' => 'Admin authorization required.'), 403);
+    if (!kc_kitchen_verify_staff_session()) {
+        wp_send_json_error(array('message' => 'Authorization required.'), 403);
     }
 
     global $wpdb;
@@ -944,14 +1038,19 @@ add_action('wp_ajax_nopriv_kc_kitchen_reset_day', 'kc_kitchen_ajax_reset_day');
  * AJAX: Monthly Report
  */
 function kc_kitchen_ajax_get_monthly_report() {
-    if (!kc_kitchen_verify_admin_session()) {
-        wp_send_json_error(array('message' => 'Admin authorization required.'), 403);
+    if (!kc_kitchen_verify_staff_session()) {
+        wp_send_json_error(array('message' => 'Session expired. Please sign in again.'), 403);
     }
 
     global $wpdb;
     $table_orders = $wpdb->prefix . 'kc_kitchen_orders';
+    $table_raw    = $wpdb->prefix . 'kc_kitchen_raw_stocks';
 
-    $month = sanitize_text_field($_POST['month'] ?? current_time('Y-m'));
+    $month = sanitize_text_field($_REQUEST['month'] ?? current_time('Y-m'));
+    if (!preg_match('/^\d{4}-\d{2}$/', $month)) {
+        $month = current_time('Y-m');
+    }
+    $month_label = date('F Y', strtotime($month . '-01'));
 
     $orders = $wpdb->get_results(
         $wpdb->prepare(
@@ -963,38 +1062,241 @@ function kc_kitchen_ajax_get_monthly_report() {
         ARRAY_A
     );
 
-    $total_revenue = 0;
-    $total_orders  = count($orders);
-    $payment_totals = array('pos' => 0, 'cash' => 0, 'transfer' => 0, 'room' => 0);
-    $category_totals = array();
-    $dish_quantities = array();
+    $paid_revenue   = 0.0;
+    $paid_orders    = 0;
+    $paid_items     = 0;
+    $comp_orders    = 0;
+    $comp_meals     = 0;
+    $comp_log       = array();
+    $payment_totals = array('pos' => 0.0, 'cash' => 0.0, 'transfer' => 0.0, 'room' => 0.0);
+    $dish_tally     = array();
+    $daily_map      = array();
 
     foreach ($orders as $o) {
+        $pm = strtolower($o['payment_method'] ?? 'pos');
         $amount = (float) $o['total_amount'];
-        $total_revenue += $amount;
-        $pm = $o['payment_method'];
-        $payment_totals[$pm] = ($payment_totals[$pm] ?? 0) + $amount;
+        $qty_total = (int) $o['total_items'];
+        $day_key = substr($o['created_at'], 0, 10);
+
+        if (!isset($daily_map[$day_key])) {
+            $daily_map[$day_key] = array('date' => $day_key, 'paid_orders' => 0, 'comp_orders' => 0, 'revenue' => 0.0);
+        }
 
         $items = json_decode($o['items_json'], true) ?: array();
+        $item_names = array();
         foreach ($items as $it) {
-            $cat = $it['category'] ?? 'grills';
-            $cat_amount = (float) ($it['total'] ?? 0);
-            $category_totals[$cat] = ($category_totals[$cat] ?? 0) + $cat_amount;
-
             $dName = $it['name'] ?? 'Dish';
-            $dish_quantities[$dName] = ($dish_quantities[$dName] ?? 0) + (int) ($it['qty'] ?? 1);
+            $dQty  = (int) ($it['qty'] ?? 1);
+            $dAmt  = (float) ($it['total'] ?? 0);
+            $item_names[] = $dName . ' x' . $dQty;
+
+            if ($pm !== 'complimentary') {
+                if (!isset($dish_tally[$dName])) {
+                    $dish_tally[$dName] = array('name' => $dName, 'qty' => 0, 'revenue' => 0.0);
+                }
+                $dish_tally[$dName]['qty']     += $dQty;
+                $dish_tally[$dName]['revenue'] += $dAmt;
+            }
+        }
+
+        if ($pm === 'complimentary') {
+            $comp_orders++;
+            $comp_meals += $qty_total;
+            $daily_map[$day_key]['comp_orders']++;
+            $comp_log[] = array(
+                'date'     => substr($o['created_at'], 0, 16),
+                'receipt'  => $o['receipt_no'],
+                'room'     => $o['room_number'] ?: '-',
+                'guest'    => $o['customer_name'] ?: 'Hotel Guest',
+                'items'    => implode(', ', $item_names),
+                'qty'      => $qty_total,
+                'staff'    => $o['staff_name'] ?: 'Cashier',
+            );
+        } else {
+            $paid_orders++;
+            $paid_items += $qty_total;
+            $paid_revenue += $amount;
+            $daily_map[$day_key]['paid_orders']++;
+            $daily_map[$day_key]['revenue'] += $amount;
+            if (isset($payment_totals[$pm])) {
+                $payment_totals[$pm] += $amount;
+            } else {
+                $payment_totals['cash'] += $amount;
+            }
         }
     }
 
+    usort($dish_tally, function ($a, $b) { return $b['qty'] <=> $a['qty']; });
+    krsort($daily_map);
+
+    // Raw stock summary for report
+    $raw_summary = array('total_items' => 0, 'low_stock_count' => 0, 'low_items' => array());
+    if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table_raw)) === $table_raw) {
+        $raw_summary['total_items'] = (int) $wpdb->get_var("SELECT COUNT(*) FROM $table_raw WHERE is_active = 1");
+        $low_rows = $wpdb->get_results("SELECT name, category, unit, current_qty, min_threshold FROM $table_raw WHERE is_active = 1 AND current_qty <= min_threshold ORDER BY current_qty ASC", ARRAY_A);
+        $raw_summary['low_stock_count'] = count($low_rows);
+        $raw_summary['low_items'] = $low_rows;
+    }
+
     wp_send_json_success(array(
-        'month'           => $month,
-        'total_revenue'   => $total_revenue,
-        'total_orders'    => $total_orders,
-        'payment_totals'  => $payment_totals,
-        'category_totals' => $category_totals,
-        'dish_quantities' => $dish_quantities,
-        'orders'          => array_slice($orders, 0, 100),
+        'month'               => $month,
+        'month_label'         => $month_label,
+        'generated_at'        => current_time('M j, Y g:i A'),
+        'paid_revenue'        => $paid_revenue,
+        'paid_orders'         => $paid_orders,
+        'paid_items'          => $paid_items,
+        'avg_order_value'     => $paid_orders > 0 ? round($paid_revenue / $paid_orders, 2) : 0.0,
+        'payment_totals'      => $payment_totals,
+        'complimentary_orders'=> $comp_orders,
+        'complimentary_meals' => $comp_meals,
+        'complimentary_log'   => array_slice($comp_log, 0, 50),
+        'top_dishes'          => array_slice($dish_tally, 0, 20),
+        'daily_breakdown'     => array_values($daily_map),
+        'raw_stock_summary'   => $raw_summary,
     ));
 }
 add_action('wp_ajax_kc_kitchen_get_monthly_report', 'kc_kitchen_ajax_get_monthly_report');
 add_action('wp_ajax_nopriv_kc_kitchen_get_monthly_report', 'kc_kitchen_ajax_get_monthly_report');
+
+/**
+ * Helper: Ensure Raw Stocks table exists lazily
+ */
+function kc_kitchen_ensure_raw_stock_table() {
+    global $wpdb;
+    $table_raw = $wpdb->prefix . 'kc_kitchen_raw_stocks';
+    if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table_raw)) !== $table_raw) {
+        kc_kitchen_init_db();
+    }
+    return $table_raw;
+}
+
+/**
+ * AJAX: Get Private Kitchen Raw Stocks & Low Stock Alerts
+ */
+function kc_kitchen_ajax_get_raw_stocks() {
+    if (!kc_kitchen_verify_staff_session()) {
+        wp_send_json_error(array('message' => 'Session expired. Please sign in again.'), 403);
+    }
+
+    global $wpdb;
+    $table_raw = kc_kitchen_ensure_raw_stock_table();
+
+    $rows = $wpdb->get_results("SELECT * FROM $table_raw WHERE is_active = 1 ORDER BY (current_qty <= min_threshold) DESC, category ASC, name ASC", ARRAY_A);
+    $low_count = 0;
+    $total_val = 0.0;
+    foreach ($rows as &$r) {
+        $r['current_qty']   = (float) $r['current_qty'];
+        $r['min_threshold'] = (float) $r['min_threshold'];
+        $r['unit_cost']     = (float) $r['unit_cost'];
+        $r['is_low']        = ($r['current_qty'] <= $r['min_threshold']);
+        if ($r['is_low']) $low_count++;
+        $total_val += ($r['current_qty'] * $r['unit_cost']);
+    }
+
+    wp_send_json_success(array(
+        'items'           => $rows,
+        'total_items'     => count($rows),
+        'low_stock_count' => $low_count,
+        'total_value'     => $total_val,
+    ));
+}
+add_action('wp_ajax_kc_kitchen_get_raw_stocks', 'kc_kitchen_ajax_get_raw_stocks');
+add_action('wp_ajax_nopriv_kc_kitchen_get_raw_stocks', 'kc_kitchen_ajax_get_raw_stocks');
+
+/**
+ * AJAX: Save (Add or Edit) Private Kitchen Raw Stock Item
+ */
+function kc_kitchen_ajax_save_raw_stock() {
+    if (!kc_kitchen_verify_staff_session()) {
+        wp_send_json_error(array('message' => 'Session expired. Please sign in again.'), 403);
+    }
+
+    global $wpdb;
+    $table_raw = kc_kitchen_ensure_raw_stock_table();
+
+    $id            = (int) ($_POST['id'] ?? 0);
+    $name          = sanitize_text_field($_POST['name'] ?? '');
+    $category      = sanitize_text_field($_POST['category'] ?? 'Grains & Staples');
+    $unit          = sanitize_text_field($_POST['unit'] ?? 'kg');
+    $current_qty   = max(0, (float) ($_POST['current_qty'] ?? 0));
+    $min_threshold = max(0, (float) ($_POST['min_threshold'] ?? 5));
+    $unit_cost     = max(0, (float) ($_POST['unit_cost'] ?? 0));
+    $staff_name    = sanitize_text_field($_POST['staff_name'] ?? 'Kitchen Store');
+    $notes         = sanitize_text_field($_POST['notes'] ?? '');
+
+    if (empty($name)) {
+        wp_send_json_error(array('message' => 'Raw stock item name is required.'));
+    }
+
+    $data = array(
+        'name'            => $name,
+        'category'        => $category,
+        'unit'            => $unit,
+        'current_qty'     => $current_qty,
+        'min_threshold'   => $min_threshold,
+        'unit_cost'       => $unit_cost,
+        'last_updated_by' => $staff_name,
+        'notes'           => $notes,
+        'is_active'       => 1,
+    );
+
+    if ($id > 0) {
+        $wpdb->update($table_raw, $data, array('id' => $id));
+        wp_send_json_success(array('message' => sprintf('Updated raw stock: %s.', $name)));
+    } else {
+        $wpdb->insert($table_raw, $data);
+        wp_send_json_success(array('message' => sprintf('Added %s to Private Kitchen Store.', $name)));
+    }
+}
+add_action('wp_ajax_kc_kitchen_save_raw_stock', 'kc_kitchen_ajax_save_raw_stock');
+add_action('wp_ajax_nopriv_kc_kitchen_save_raw_stock', 'kc_kitchen_ajax_save_raw_stock');
+
+/**
+ * AJAX: Quick Adjust Raw Stock (+ Restock or - Usage)
+ */
+function kc_kitchen_ajax_adjust_raw_stock() {
+    if (!kc_kitchen_verify_staff_session()) {
+        wp_send_json_error(array('message' => 'Session expired. Please sign in again.'), 403);
+    }
+
+    global $wpdb;
+    $table_raw = kc_kitchen_ensure_raw_stock_table();
+
+    $id         = (int) ($_POST['id'] ?? 0);
+    $delta      = (float) ($_POST['delta'] ?? 0);
+    $staff_name = sanitize_text_field($_POST['staff_name'] ?? 'Kitchen Store');
+
+    if ($id <= 0 || $delta == 0) {
+        wp_send_json_error(array('message' => 'Invalid stock adjustment.'));
+    }
+
+    $wpdb->query($wpdb->prepare(
+        "UPDATE $table_raw SET current_qty = GREATEST(0, current_qty + %f), last_updated_by = %s WHERE id = %d",
+        $delta,
+        $staff_name,
+        $id
+    ));
+
+    wp_send_json_success(array('message' => ($delta > 0 ? 'Stock added.' : 'Stock usage logged.')));
+}
+add_action('wp_ajax_kc_kitchen_adjust_raw_stock', 'kc_kitchen_ajax_adjust_raw_stock');
+add_action('wp_ajax_nopriv_kc_kitchen_adjust_raw_stock', 'kc_kitchen_ajax_adjust_raw_stock');
+
+/**
+ * AJAX: Delete Raw Stock Item
+ */
+function kc_kitchen_ajax_delete_raw_stock() {
+    if (!kc_kitchen_verify_staff_session()) {
+        wp_send_json_error(array('message' => 'Session expired. Please sign in again.'), 403);
+    }
+
+    global $wpdb;
+    $table_raw = kc_kitchen_ensure_raw_stock_table();
+    $id = (int) ($_POST['id'] ?? 0);
+    if ($id > 0) {
+        $wpdb->update($table_raw, array('is_active' => 0), array('id' => $id));
+    }
+    wp_send_json_success(array('message' => 'Raw stock item removed.'));
+}
+add_action('wp_ajax_kc_kitchen_delete_raw_stock', 'kc_kitchen_ajax_delete_raw_stock');
+add_action('wp_ajax_nopriv_kc_kitchen_delete_raw_stock', 'kc_kitchen_ajax_delete_raw_stock');
