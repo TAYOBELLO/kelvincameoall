@@ -672,7 +672,7 @@ $theme_uri = get_template_directory_uri();
           This section contains private kitchen raw foodstuffs, store quantities, low-stock thresholds, and unit costs. Click below to unlock for storekeeping.
         </p>
         <div style="display:inline-flex; gap:0.5rem; align-items:center; flex-wrap:wrap; justify-content:center;">
-          <input type="password" id="rawStorePinInput" class="input" placeholder="Enter PIN (5957 / 1122)" style="width:190px; text-align:center; font-weight:700;" maxlength="4">
+          <input type="password" id="rawStorePinInput" class="input" placeholder="Enter Store PIN" style="width:190px; text-align:center; font-weight:700;" maxlength="4">
           <button type="button" class="btn btn-navy" id="btnUnlockRawStore">🔓 Unlock Private Store</button>
         </div>
       </div>
