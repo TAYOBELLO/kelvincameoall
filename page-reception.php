@@ -1844,13 +1844,6 @@ $reserve_url = home_url('/hospitality/');
         Guest Booking Form ↗
       </a>
 
-      <a href="<?php echo home_url('/kitchen/'); ?>" class="btn btn-outline-light btn-sm" title="Kitchen & Restaurant POS">
-        🍳 Kitchen POS
-      </a>
-      <a href="<?php echo home_url('/bar/'); ?>" class="btn btn-outline-light btn-sm" title="Bar & Lounge POS">
-        🍸 Bar POS
-      </a>
-
       <div class="staff-badge" id="receptionistBadgeBtn" onclick="KCHotelApp.promptChangeStaffName()" title="Click to change receptionist name on duty">
         <span class="status-dot"></span>
         <span>Staff: <strong id="currentReceptionistNameDisplay">Front Desk Staff</strong></span>

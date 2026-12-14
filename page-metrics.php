@@ -22,11 +22,11 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
   <meta name="theme-color" content="#09172e">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="KC Metrics">
+  <meta name="apple-mobile-web-app-title" content="KC Manager">
   <link rel="manifest" href="<?php echo esc_url(home_url('/metrics/?kc_metrics_manifest=1')); ?>">
   <link rel="apple-touch-icon" href="<?php echo esc_url(get_template_directory_uri() . '/assets/icons/metrics-192.png'); ?>">
   <link rel="icon" type="image/png" href="<?php echo esc_url(get_template_directory_uri() . '/assets/icons/metrics-192.png'); ?>">
-  <title>Executive Metrics Dashboard | Kelvin Cameo Resort (RC 1513032)</title>
+  <title>Manager Master Dashboard | Kelvin Cameo Resort (RC 1513032)</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <style>
@@ -619,8 +619,8 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
   <!-- Manager PIN Lock -->
   <div id="metricsPinOverlay">
     <div class="pin-box">
-      <h2>📊 Manager Metrics</h2>
-      <p>Enter Manager PIN to view live resort summary</p>
+      <h2>👑 Manager Master Dashboard</h2>
+      <p>Enter Manager PIN to monitor all resort dashboards &amp; metrics</p>
       <div class="pin-dots" id="metricsPinDots">
         <div class="pin-dot"></div>
         <div class="pin-dot"></div>
@@ -651,7 +651,7 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
       <div class="brand-title">
         <div class="brand-badge">KC</div>
         <div>
-          <h1>Executive Manager Metrics</h1>
+          <h1>Manager Master Dashboard</h1>
           <span id="metaUpdated">Loading live data... &bull; RC 1513032</span>
         </div>
       </div>
@@ -662,12 +662,14 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
         <button type="button" class="period-btn" data-period="7d">7 Days</button>
         <button type="button" class="period-btn" data-period="30d">This Month</button>
         <button type="button" class="period-btn" data-period="all">All Time</button>
+        <button type="button" class="period-btn" id="btnScrollItemsToBuy" style="background:#fef2f2; border-color:#fca5a5; color:#b91c1c; font-weight:800;">🛒 Items to Buy (<span id="topBuyBadgeCount">0</span>)</button>
         <button type="button" class="period-btn" id="btnMonthlyReportView" style="background:#fef3c7; border-color:#d4af37; color:#92400e;">📄 Monthly Reports</button>
         <button type="button" class="period-btn" id="btnRefreshMetrics" title="Refresh">↻ Refresh</button>
         <button type="button" class="period-btn" id="btnInstallMetricsPwa" style="display:none; background:#fef3c7; border-color:#f59e0b; color:#92400e;">📲 Install App</button>
-        <a href="<?php echo esc_url(home_url('/reception/')); ?>" class="nav-pill">Reception</a>
-        <a href="<?php echo esc_url(home_url('/bar/')); ?>" class="nav-pill">Bar POS</a>
-        <a href="<?php echo esc_url(home_url('/kitchen/')); ?>" class="nav-pill">Kitchen</a>
+        <a href="<?php echo esc_url(home_url('/reception/')); ?>" class="nav-pill" target="_blank">🏨 Reception</a>
+        <a href="<?php echo esc_url(home_url('/bar/')); ?>" class="nav-pill" target="_blank">🍸 Bar POS</a>
+        <a href="<?php echo esc_url(home_url('/kitchen/')); ?>" class="nav-pill" target="_blank">🍽️ Kitchen</a>
+        <a href="<?php echo esc_url(home_url('/storekeeper/')); ?>" class="nav-pill" target="_blank">📦 Storekeeper</a>
       </div>
     </header>
 
@@ -756,6 +758,81 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
         <div style="font-size:0.75rem; text-transform:uppercase; color:var(--text-muted); font-weight:700; margin-bottom:0.5rem;">Bar Low Stock (≤ 5 Left)</div>
         <div class="stat-list" id="lowStockList">
           <div class="stat-row"><span>All bar items stocked</span><strong style="color:var(--green);">OK</strong></div>
+        </div>
+      </div>
+      <!-- Storekeeper Live Summary -->
+      <div class="panel">
+        <div class="panel-head">
+          <h3>📦 Storekeeper Inventory</h3>
+          <a href="<?php echo esc_url(home_url('/storekeeper/')); ?>" target="_blank" class="tag" style="text-decoration:none; background:#e0f2fe; color:#0369a1;">Open Store ↗</a>
+        </div>
+        <div class="stat-list" style="margin-bottom:0.85rem;">
+          <div class="stat-row"><span>Total Store Items</span><strong id="storeTotalItems">0</strong></div>
+          <div class="stat-row"><span>Remaining Units</span><strong id="storeTotalUnits">0</strong></div>
+          <div class="stat-row"><span>Brought In (Period)</span><strong id="storeInQty" style="color:#059669;">+0</strong></div>
+          <div class="stat-row"><span>Going Out (Period)</span><strong id="storeOutQty" style="color:#2563eb;">−0</strong></div>
+          <div class="stat-row"><span>⚠️ About to Finish</span><strong id="storeLowCount" style="color:#d97706;">0</strong></div>
+          <div class="stat-row"><span>🚨 Ran Out (0 Left)</span><strong id="storeOutCount" style="color:#dc2626;">0</strong></div>
+        </div>
+        <div style="font-size:0.75rem; text-transform:uppercase; color:var(--text-muted); font-weight:700; margin-bottom:0.5rem;">Latest Store Issuances / Deliveries</div>
+        <div class="stat-list" id="storeRecentList">
+          <div class="stat-row"><span>No store movements yet</span><strong>-</strong></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MASTER MANAGER: ITEMS TO BUY PRIORITY CHECKLIST (STORE & KITCHEN FIRST) -->
+    <section id="itemsToBuySection" style="margin-bottom:1.5rem;">
+      <div class="panel" style="border:2px solid #fca5a5; background:#fff;">
+        <div class="panel-head" style="flex-wrap:wrap; gap:0.75rem;">
+          <div>
+            <h3 style="color:#991b1b; margin-bottom:0.2rem;">🛒 Items to Buy Checklist <span style="font-size:0.78rem; font-weight:700; color:#b45309;">(Priority: 1. Store &bull; 2. Kitchen &bull; 3. Bar)</span></h3>
+            <div style="font-size:0.78rem; color:var(--text-muted);">Automatically lists every finished (0 left) and low-stock item across the hotel so management can purchase &amp; tick them off.</div>
+          </div>
+          <div style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center;">
+            <span class="tag warn" id="buyChecklistSummaryTag">0 Pending</span>
+            <button type="button" class="period-btn" id="btnClearBoughtChecks" style="font-size:0.76rem;">Reset Ticks</button>
+            <button type="button" class="btn-print" id="btnPrintBuyChecklist" style="padding:0.45rem 0.9rem; font-size:0.8rem;">🖨️ Print Shopping List</button>
+          </div>
+        </div>
+
+        <!-- Filter Pills + Quick Custom Item Add -->
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.65rem; margin-bottom:0.9rem; padding:0.75rem; background:#f8fafc; border-radius:10px; border:1px solid #e2e8f0;">
+          <div style="display:flex; gap:0.4rem; flex-wrap:wrap;" id="buyFilterBtns">
+            <button type="button" class="period-btn active" data-buy-filter="all" style="font-size:0.76rem;">All Items</button>
+            <button type="button" class="period-btn" data-buy-filter="Store" style="font-size:0.76rem;">📦 Store Priority</button>
+            <button type="button" class="period-btn" data-buy-filter="Kitchen" style="font-size:0.76rem;">🍽️ Kitchen Priority</button>
+            <button type="button" class="period-btn" data-buy-filter="Bar" style="font-size:0.76rem;">🍸 Bar</button>
+            <button type="button" class="period-btn" data-buy-filter="out" style="font-size:0.76rem; color:#dc2626;">🚨 Ran Out Only</button>
+          </div>
+          <form id="customBuyForm" style="display:flex; gap:0.4rem; flex-wrap:wrap; align-items:center;">
+            <input type="text" id="customBuyName" class="report-input" placeholder="+ Add custom item to buy..." style="min-width:190px; font-size:0.78rem;" required>
+            <select id="customBuySource" class="report-input" style="font-size:0.78rem;">
+              <option value="Store">📦 Store Priority</option>
+              <option value="Kitchen">🍽️ Kitchen Priority</option>
+              <option value="Bar">🍸 Bar</option>
+            </select>
+            <button type="submit" class="period-btn" style="background:#09172e; color:#fff; border-color:#09172e; font-size:0.76rem;">+ Add</button>
+          </form>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:42px; text-align:center;">Done</th>
+                <th>Priority &amp; Dept</th>
+                <th>Item Name</th>
+                <th>Category</th>
+                <th>Remaining / Min</th>
+                <th>Urgency</th>
+                <th style="width:40px;"></th>
+              </tr>
+            </thead>
+            <tbody id="itemsToBuyBody">
+              <tr><td colspan="7" style="text-align:center; padding:18px; color:var(--text-muted);">Loading items to buy...</td></tr>
+            </tbody>
+          </table>
         </div>
       </div>
     </section>
@@ -1179,6 +1256,32 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
               lowEl.innerHTML = '<div class="stat-row"><span>All bar items stocked</span><strong style="color:var(--green);">OK</strong></div>';
             }
 
+            // Storekeeper Live Summary
+            const st = d.store || {};
+            const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+            setTxt('storeTotalItems', st.total_items || 0);
+            setTxt('storeTotalUnits', `${st.total_units || 0} units`);
+            setTxt('storeInQty', `+${st.brought_in_qty || 0}`);
+            setTxt('storeOutQty', `−${st.going_out_qty || 0}`);
+            setTxt('storeLowCount', st.low_stock_count || 0);
+            setTxt('storeOutCount', st.out_stock_count || 0);
+
+            const stListEl = document.getElementById('storeRecentList');
+            if (stListEl) {
+              if (st.recent_movements && st.recent_movements.length) {
+                stListEl.innerHTML = st.recent_movements.map(m => {
+                  const isOut = m.movement_type === 'out';
+                  return `<div class="stat-row"><span>${isOut ? '📤' : '📥'} <strong>${esc(m.item_name)}</strong> (${esc(m.person_name || m.department)})</span><strong style="color:${isOut ? '#2563eb' : '#059669'};">${isOut ? '−' : '+'}${m.qty} ${esc(m.unit)}</strong></div>`;
+                }).join('');
+              } else {
+                stListEl.innerHTML = '<div class="stat-row"><span>No store movements yet</span><strong>-</strong></div>';
+              }
+            }
+
+            // Items to Buy Priority Checklist
+            latestAutoBuyItems = Array.isArray(d.items_to_buy) ? d.items_to_buy : [];
+            renderItemsToBuy();
+
             // Recent Bookings
             const rbEl = document.getElementById('recentBookingsBody');
             if (d.hotel.recent_bookings && d.hotel.recent_bookings.length) {
@@ -1371,6 +1474,214 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
       document.getElementById('reportScopeSelect').addEventListener('change', applyReportScope);
       document.getElementById('btnReloadMonthly').addEventListener('click', loadMonthlyReport);
       document.getElementById('btnPrintMonthly').addEventListener('click', () => window.print());
+
+      // ================================================================
+      // MANAGER MASTER: ITEMS TO BUY PRIORITY CHECKLIST (STORE & KITCHEN FIRST)
+      // ================================================================
+      let latestAutoBuyItems = [];
+      let currentBuyFilter = 'all';
+
+      function getCheckedBuyMap() {
+        try { return JSON.parse(localStorage.getItem('kc_mgr_buy_checked_v1') || '{}'); }
+        catch (e) { return {}; }
+      }
+      function saveCheckedBuyMap(map) {
+        try { localStorage.setItem('kc_mgr_buy_checked_v1', JSON.stringify(map)); } catch (e) {}
+      }
+      function getCustomBuyItems() {
+        try { return JSON.parse(localStorage.getItem('kc_mgr_custom_buy_v1') || '[]'); }
+        catch (e) { return []; }
+      }
+      function saveCustomBuyItems(list) {
+        try { localStorage.setItem('kc_mgr_custom_buy_v1', JSON.stringify(list)); } catch (e) {}
+      }
+
+      function getCombinedBuyItems() {
+        const custom = getCustomBuyItems();
+        const combined = latestAutoBuyItems.concat(custom);
+        combined.sort((a, b) => {
+          const pa = a.priority_rank || 3;
+          const pb = b.priority_rank || 3;
+          if (pa !== pb) return pa - pb;
+          const sa = a.status === 'out' ? 0 : 1;
+          const sb = b.status === 'out' ? 0 : 1;
+          if (sa !== sb) return sa - sb;
+          return String(a.name || '').localeCompare(String(b.name || ''));
+        });
+        return combined;
+      }
+
+      function renderItemsToBuy() {
+        const tbody = document.getElementById('itemsToBuyBody');
+        if (!tbody) return;
+        const checkedMap = getCheckedBuyMap();
+        const allItems = getCombinedBuyItems();
+
+        const pendingTotal = allItems.filter(it => !checkedMap[it.key]).length;
+        const topBadge = document.getElementById('topBuyBadgeCount');
+        if (topBadge) topBadge.textContent = pendingTotal;
+        const sumTag = document.getElementById('buyChecklistSummaryTag');
+        if (sumTag) {
+          sumTag.textContent = `${pendingTotal} Pending / ${allItems.length} Total`;
+          sumTag.className = pendingTotal > 0 ? 'tag warn' : 'tag ok';
+        }
+
+        const filtered = allItems.filter(it => {
+          if (currentBuyFilter === 'out') return it.status === 'out';
+          if (currentBuyFilter !== 'all') return it.source === currentBuyFilter;
+          return true;
+        });
+
+        if (!filtered.length) {
+          tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:20px; color:#059669; font-weight:700;">✅ No items currently need buying in this filter.</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = filtered.map(it => {
+          const isDone = !!checkedMap[it.key];
+          const priBadge = it.source === 'Store'
+            ? '<span style="background:#fee2e2; color:#b91c1c; padding:3px 8px; border-radius:999px; font-size:0.7rem; font-weight:800;">🔴 P1: STORE</span>'
+            : (it.source === 'Kitchen'
+              ? '<span style="background:#ffedd5; color:#c2410c; padding:3px 8px; border-radius:999px; font-size:0.7rem; font-weight:800;">🟠 P2: KITCHEN</span>'
+              : '<span style="background:#dbeafe; color:#1d4ed8; padding:3px 8px; border-radius:999px; font-size:0.7rem; font-weight:800;">🔵 BAR</span>');
+          const urgBadge = it.status === 'out'
+            ? '<span style="color:#dc2626; font-weight:800; font-size:0.76rem;">🚨 RAN OUT</span>'
+            : (it.is_custom
+              ? '<span style="color:#0369a1; font-weight:700; font-size:0.76rem;">📝 Manual</span>'
+              : '<span style="color:#d97706; font-weight:800; font-size:0.76rem;">⚠️ About to Finish</span>');
+          const rowStyle = isDone ? 'opacity:0.55; text-decoration:line-through; background:#f8fafc;' : '';
+          const remTxt = it.is_custom ? 'Custom Item' : `${it.remaining} / ${it.min_level} ${esc(it.unit || '')}`;
+          const delBtn = it.is_custom
+            ? `<button type="button" onclick="window.kcMgrRemoveCustomBuy('${esc(it.key)}')" style="border:none; background:none; color:#dc2626; cursor:pointer; font-weight:800;" title="Remove">✕</button>`
+            : '';
+
+          return `
+            <tr style="${rowStyle}">
+              <td style="text-align:center;">
+                <input type="checkbox" ${isDone ? 'checked' : ''} style="width:18px; height:18px; cursor:pointer;" onchange="window.kcMgrToggleBuy('${esc(it.key)}', this.checked)">
+              </td>
+              <td>${priBadge}</td>
+              <td><strong>${esc(it.name)}</strong></td>
+              <td>${esc(it.category || it.source)}</td>
+              <td><strong>${remTxt}</strong></td>
+              <td>${urgBadge}</td>
+              <td style="text-align:center;">${delBtn}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      window.kcMgrToggleBuy = function(key, checked) {
+        const map = getCheckedBuyMap();
+        if (checked) map[key] = true;
+        else delete map[key];
+        saveCheckedBuyMap(map);
+        renderItemsToBuy();
+      };
+
+      window.kcMgrRemoveCustomBuy = function(key) {
+        const list = getCustomBuyItems().filter(x => x.key !== key);
+        saveCustomBuyItems(list);
+        renderItemsToBuy();
+      };
+
+      document.querySelectorAll('#buyFilterBtns [data-buy-filter]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#buyFilterBtns [data-buy-filter]').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          currentBuyFilter = btn.getAttribute('data-buy-filter');
+          renderItemsToBuy();
+        });
+      });
+
+      const customBuyForm = document.getElementById('customBuyForm');
+      if (customBuyForm) {
+        customBuyForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const nameEl = document.getElementById('customBuyName');
+          const srcEl = document.getElementById('customBuySource');
+          const name = (nameEl.value || '').trim();
+          if (!name) return;
+          const src = srcEl.value || 'Store';
+          const list = getCustomBuyItems();
+          list.push({
+            key: 'custom_' + Date.now(),
+            source: src,
+            priority_rank: src === 'Store' ? 1 : (src === 'Kitchen' ? 2 : 3),
+            status: 'out',
+            name: name,
+            category: src + ' Request',
+            remaining: 0,
+            min_level: 0,
+            unit: '',
+            is_custom: true
+          });
+          saveCustomBuyItems(list);
+          nameEl.value = '';
+          renderItemsToBuy();
+        });
+      }
+
+      const btnClearChecks = document.getElementById('btnClearBoughtChecks');
+      if (btnClearChecks) {
+        btnClearChecks.addEventListener('click', () => {
+          saveCheckedBuyMap({});
+          renderItemsToBuy();
+        });
+      }
+
+      const btnScrollBuy = document.getElementById('btnScrollItemsToBuy');
+      if (btnScrollBuy) {
+        btnScrollBuy.addEventListener('click', () => {
+          showLiveView();
+          const sec = document.getElementById('itemsToBuySection');
+          if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+      }
+
+      const btnPrintBuy = document.getElementById('btnPrintBuyChecklist');
+      if (btnPrintBuy) {
+        btnPrintBuy.addEventListener('click', () => {
+          const checkedMap = getCheckedBuyMap();
+          const items = getCombinedBuyItems().filter(it => !checkedMap[it.key]);
+          const rows = items.map((it, i) => `
+            <tr>
+              <td style="border:1px solid #cbd5e1; padding:6px; text-align:center;">☐</td>
+              <td style="border:1px solid #cbd5e1; padding:6px; text-align:center;">${i + 1}</td>
+              <td style="border:1px solid #cbd5e1; padding:6px; font-weight:700;">${esc(it.source === 'Store' ? 'P1: STORE' : (it.source === 'Kitchen' ? 'P2: KITCHEN' : 'BAR'))}</td>
+              <td style="border:1px solid #cbd5e1; padding:6px; font-weight:700;">${esc(it.name)}</td>
+              <td style="border:1px solid #cbd5e1; padding:6px;">${it.is_custom ? 'Custom' : `${it.remaining} ${esc(it.unit || '')}`}</td>
+              <td style="border:1px solid #cbd5e1; padding:6px; font-weight:700; color:${it.status==='out'?'#dc2626':'#d97706'};">${it.status==='out' ? 'RAN OUT' : 'LOW STOCK'}</td>
+              <td style="border:1px solid #cbd5e1; padding:6px; min-width:85px;"></td>
+            </tr>
+          `).join('') || '<tr><td colspan="7" style="border:1px solid #cbd5e1; padding:14px; text-align:center;">No pending items to buy!</td></tr>';
+
+          const win = window.open('', '_blank', 'width=960,height=740');
+          if (!win) return;
+          win.document.write(`<!DOCTYPE html><html><head><title>Items to Buy Checklist — Kelvin Cameo Resort</title><style>@page{size:A4 portrait;margin:12mm;}body{font-family:Inter,Arial,sans-serif;color:#0f172a;padding:10px;}</style></head><body>
+            <h2 style="margin:0 0 4px; color:#09172e;">KELVIN CAMEO RESORT HOTEL &amp; SUITES (RC 1513032)</h2>
+            <div style="font-size:12px; font-weight:800; color:#b91c1c; margin-bottom:12px;">MANAGER PRIORITY PURCHASE CHECKLIST (1. STORE &bull; 2. KITCHEN &bull; 3. BAR) — ${new Date().toLocaleDateString()}</div>
+            <table style="width:100%; border-collapse:collapse; font-size:12px;">
+              <thead><tr style="background:#f1f5f9;">
+                <th style="border:1px solid #cbd5e1; padding:6px; width:34px;">Tick</th>
+                <th style="border:1px solid #cbd5e1; padding:6px; width:34px;">S/N</th>
+                <th style="border:1px solid #cbd5e1; padding:6px;">Priority</th>
+                <th style="border:1px solid #cbd5e1; padding:6px;">Item to Buy</th>
+                <th style="border:1px solid #cbd5e1; padding:6px;">Remaining</th>
+                <th style="border:1px solid #cbd5e1; padding:6px;">Status</th>
+                <th style="border:1px solid #cbd5e1; padding:6px;">Qty / Price</th>
+              </tr></thead>
+              <tbody>${rows}</tbody>
+            </table>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:30px; margin-top:28px; font-size:12px;">
+              <div><strong>Approved By (Manager):</strong><div style="border-bottom:1px solid #334155; height:28px; margin-top:8px;"></div></div>
+              <div><strong>Purchased By (Procurement / Store):</strong><div style="border-bottom:1px solid #334155; height:28px; margin-top:8px;"></div></div>
+            </div>
+            <script>window.onload=function(){window.print();};<\/script>
+          </body></html>`);
+          win.document.close();
+        });
+      }
 
       if (IS_WP_ADMIN) {
         loadMetrics();

@@ -1492,7 +1492,11 @@ function kc_ensure_core_pages_exist() {
             'template' => 'page-kitchen.php',
         ),
         'metrics'      => array(
-            'title'    => 'Executive Manager Metrics Dashboard',
+            'title'    => 'Manager Master Dashboard (Metrics)',
+            'template' => 'page-metrics.php',
+        ),
+        'manager'      => array(
+            'title'    => 'Manager Master Dashboard',
             'template' => 'page-metrics.php',
         ),
         'storekeeper'  => array(

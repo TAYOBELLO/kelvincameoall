@@ -21,9 +21,9 @@ function kc_metrics_pwa_endpoints() {
         $theme_uri = get_template_directory_uri();
         echo wp_json_encode(array(
             'id'               => '/metrics/',
-            'name'             => 'Kelvin Cameo Manager Metrics',
-            'short_name'       => 'KC Metrics',
-            'description'      => 'Executive Manager Metrics Dashboard for Kelvin Cameo Resort',
+            'name'             => 'Kelvin Cameo Manager Master Dashboard',
+            'short_name'       => 'KC Manager',
+            'description'      => 'Master Manager Dashboard monitoring Reception, Bar, Kitchen, Storekeeper & Items to Buy',
             'start_url'        => '/metrics/',
             'scope'            => '/metrics/',
             'display'          => 'standalone',
@@ -389,6 +389,147 @@ function kc_metrics_ajax_get_summary() {
 
     $grand_revenue = $hotel['total_collected'] + $bar['total_revenue'] + $kitchen['total_revenue'];
 
+    // ------------------------------------------------------------------
+    // 4. STOREKEEPER SUMMARY & PRIORITIZED "ITEMS TO BUY" CHECKLIST
+    //    Priority Order: 1. Store (Highest) -> 2. Kitchen (High) -> 3. Bar
+    // ------------------------------------------------------------------
+    $t_store_items     = $wpdb->prefix . 'kc_store_items';
+    $t_store_movements = $wpdb->prefix . 'kc_store_movements';
+    $t_kitchen_raw     = $wpdb->prefix . 'kc_kitchen_raw_stocks';
+
+    $store = array(
+        'total_items'      => 0,
+        'total_units'      => 0.0,
+        'low_stock_count'  => 0,
+        'out_stock_count'  => 0,
+        'brought_in_qty'   => 0.0,
+        'going_out_qty'    => 0.0,
+        'recent_movements' => array(),
+    );
+
+    $items_to_buy = array();
+
+    // Priority 1: Central Storekeeper Items (Ran Out + About to Finish)
+    if (kc_metrics_table_exists($t_store_items)) {
+        $store_rows = $wpdb->get_results("SELECT * FROM $t_store_items WHERE is_active = 1 ORDER BY current_qty ASC, item_name ASC", ARRAY_A);
+        $store['total_items'] = count($store_rows);
+        foreach ($store_rows as $sr) {
+            $qty = (float) $sr['current_qty'];
+            $min = (float) $sr['reorder_level'];
+            $store['total_units'] += max(0, $qty);
+            if ($qty <= 0) {
+                $store['out_stock_count']++;
+                $items_to_buy[] = array(
+                    'key'           => 'store_' . $sr['id'],
+                    'source'        => 'Store',
+                    'priority_rank' => 1,
+                    'priority_label'=> 'STORE PRIORITY',
+                    'status'        => 'out',
+                    'name'          => $sr['item_name'],
+                    'category'      => $sr['category'],
+                    'remaining'     => $qty,
+                    'min_level'     => $min,
+                    'unit'          => $sr['unit'],
+                );
+            } elseif ($qty <= $min) {
+                $store['low_stock_count']++;
+                $items_to_buy[] = array(
+                    'key'           => 'store_' . $sr['id'],
+                    'source'        => 'Store',
+                    'priority_rank' => 1,
+                    'priority_label'=> 'STORE PRIORITY',
+                    'status'        => 'low',
+                    'name'          => $sr['item_name'],
+                    'category'      => $sr['category'],
+                    'remaining'     => $qty,
+                    'min_level'     => $min,
+                    'unit'          => $sr['unit'],
+                );
+            }
+        }
+        $store['total_units'] = round($store['total_units'], 2);
+    }
+
+    if (kc_metrics_table_exists($t_store_movements)) {
+        $where_st = '';
+        if ($start && $end) {
+            $where_st = $wpdb->prepare('WHERE created_at >= %s AND created_at <= %s', $start, $end);
+        } elseif ($start) {
+            $where_st = $wpdb->prepare('WHERE created_at >= %s', $start);
+        }
+        $st_mov = $wpdb->get_row("
+            SELECT
+                COALESCE(SUM(CASE WHEN movement_type = 'in' THEN qty ELSE 0 END), 0) AS in_qty,
+                COALESCE(SUM(CASE WHEN movement_type = 'out' THEN qty ELSE 0 END), 0) AS out_qty
+            FROM $t_store_movements
+            $where_st
+        ");
+        if ($st_mov) {
+            $store['brought_in_qty'] = round((float) $st_mov->in_qty, 2);
+            $store['going_out_qty']  = round((float) $st_mov->out_qty, 2);
+        }
+        $store['recent_movements'] = $wpdb->get_results("
+            SELECT movement_date, movement_type, item_name, qty, unit, person_name, department
+            FROM $t_store_movements
+            ORDER BY id DESC
+            LIMIT 6
+        ");
+    }
+
+    // Priority 2: Kitchen Raw Stocks (Ran Out + About to Finish)
+    if (kc_metrics_table_exists($t_kitchen_raw)) {
+        $k_rows = $wpdb->get_results("SELECT * FROM $t_kitchen_raw WHERE is_active = 1 AND current_qty <= min_threshold ORDER BY current_qty ASC, name ASC", ARRAY_A);
+        foreach ($k_rows as $kr) {
+            $qty = (float) $kr['current_qty'];
+            $min = (float) $kr['min_threshold'];
+            $items_to_buy[] = array(
+                'key'           => 'kitchen_' . $kr['id'],
+                'source'        => 'Kitchen',
+                'priority_rank' => 2,
+                'priority_label'=> 'KITCHEN PRIORITY',
+                'status'        => $qty <= 0 ? 'out' : 'low',
+                'name'          => $kr['name'],
+                'category'      => $kr['category'],
+                'remaining'     => $qty,
+                'min_level'     => $min,
+                'unit'          => $kr['unit'],
+            );
+        }
+    }
+
+    // Priority 3: Bar Inventory (Ran Out + Low Stock <= 5)
+    if (kc_metrics_table_exists($t_bar_products)) {
+        $b_rows = $wpdb->get_results("SELECT id, name, category, current_stock FROM $t_bar_products WHERE is_active = 1 AND current_stock <= 5 ORDER BY current_stock ASC, name ASC", ARRAY_A);
+        foreach ($b_rows as $br) {
+            $qty = (float) $br['current_stock'];
+            $items_to_buy[] = array(
+                'key'           => 'bar_' . $br['id'],
+                'source'        => 'Bar',
+                'priority_rank' => 3,
+                'priority_label'=> 'BAR RESTOCK',
+                'status'        => $qty <= 0 ? 'out' : 'low',
+                'name'          => $br['name'],
+                'category'      => $br['category'],
+                'remaining'     => $qty,
+                'min_level'     => 5,
+                'unit'          => 'Bottles',
+            );
+        }
+    }
+
+    // Sort strictly: Store (1) -> Kitchen (2) -> Bar (3), and within each: Ran Out ('out') before Low ('low')
+    usort($items_to_buy, function ($a, $b) {
+        if ($a['priority_rank'] !== $b['priority_rank']) {
+            return $a['priority_rank'] <=> $b['priority_rank'];
+        }
+        $sa = $a['status'] === 'out' ? 0 : 1;
+        $sb = $b['status'] === 'out' ? 0 : 1;
+        if ($sa !== $sb) {
+            return $sa <=> $sb;
+        }
+        return strcasecmp($a['name'], $b['name']);
+    });
+
     wp_send_json_success(array(
         'period'           => $period,
         'period_label'     => $range['label'],
@@ -398,6 +539,8 @@ function kc_metrics_ajax_get_summary() {
         'bar'              => $bar,
         'bar_previous_day' => $bar_previous_day,
         'kitchen'          => $kitchen,
+        'store'            => $store,
+        'items_to_buy'     => $items_to_buy,
     ));
 }
 

@@ -493,7 +493,6 @@ $theme_uri = get_template_directory_uri();
       <button type="button" class="tab-btn" data-tab="menu">✏️ Menu &amp; Prices</button>
       <button type="button" class="tab-btn" data-tab="rawstock">🔒 Private Raw Stock <span class="badge-count" id="navLowStockBadge" style="display:none;">0</span></button>
       <button type="button" class="tab-btn" data-tab="report">📄 Monthly Report</button>
-      <a href="<?php echo esc_url(home_url('/metrics/')); ?>" class="tab-btn" style="text-decoration:none; background:#e0f2fe; border-color:#bae6fd; color:#0369a1;">📊 Metrics</a>
     </div>
   </header>
 
