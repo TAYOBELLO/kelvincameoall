@@ -1450,6 +1450,13 @@ if ( file_exists( get_stylesheet_directory() . '/inc/metrics-management.php' ) )
 }
 
 /**
+ * Kelvin Cameo Storekeeper Inventory & Stock Movement Engine
+ */
+if ( file_exists( get_stylesheet_directory() . '/inc/storekeeper-management.php' ) ) {
+    require_once get_stylesheet_directory() . '/inc/storekeeper-management.php';
+}
+
+/**
  * Kelvin Cameo High-Ranking SEO Posts Seeder Engine
  */
 if ( file_exists( get_stylesheet_directory() . '/inc/seo-posts-seeder.php' ) ) {
@@ -1487,6 +1494,10 @@ function kc_ensure_core_pages_exist() {
         'metrics'      => array(
             'title'    => 'Executive Manager Metrics Dashboard',
             'template' => 'page-metrics.php',
+        ),
+        'storekeeper'  => array(
+            'title'    => 'Storekeeper Inventory & Stock Control',
+            'template' => 'page-storekeeper.php',
         ),
     );
 
