@@ -1300,3 +1300,108 @@ function kc_kitchen_ajax_delete_raw_stock() {
 }
 add_action('wp_ajax_kc_kitchen_delete_raw_stock', 'kc_kitchen_ajax_delete_raw_stock');
 add_action('wp_ajax_nopriv_kc_kitchen_delete_raw_stock', 'kc_kitchen_ajax_delete_raw_stock');
+
+/**
+ * AJAX: Admin Purge Specific Dish Items from Kitchen Order Records
+ * Surgically removes specified item names from completed kitchen orders,
+ * cancelling orders that become empty and recalculating totals for partial orders.
+ */
+function kc_kitchen_ajax_admin_purge_order_items() {
+    $pin = sanitize_text_field($_POST['admin_pin'] ?? '');
+    $is_admin = ($pin === '1122') || (is_user_logged_in() && current_user_can('manage_options'));
+    if (!$is_admin) {
+        wp_send_json_error(array('message' => 'Admin PIN required.'), 403);
+    }
+
+    $raw_names = wp_unslash($_POST['item_names'] ?? '[]');
+    $names = json_decode($raw_names, true);
+    if (!is_array($names) || empty($names)) {
+        wp_send_json_error(array('message' => 'Provide a JSON array of item_names to remove.'));
+    }
+
+    $targets = array();
+    foreach ($names as $n) {
+        $clean = strtolower(trim((string) $n));
+        if ($clean !== '') {
+            $targets[$clean] = true;
+        }
+    }
+
+    global $wpdb;
+    $table_orders   = $wpdb->prefix . 'kc_kitchen_orders';
+    $table_products = $wpdb->prefix . 'kc_kitchen_products';
+    $table_logs     = $wpdb->prefix . 'kc_kitchen_daily_logs';
+
+    $orders = $wpdb->get_results("SELECT * FROM $table_orders WHERE status = 'completed'", ARRAY_A);
+    $orders_cancelled = 0;
+    $orders_updated   = 0;
+    $items_removed    = 0;
+
+    foreach ($orders as $o) {
+        $items = json_decode($o['items_json'], true);
+        if (!is_array($items)) continue;
+
+        $kept = array();
+        $removed_in_order = array();
+        foreach ($items as $it) {
+            $nm = strtolower(trim((string) ($it['name'] ?? '')));
+            if (isset($targets[$nm])) {
+                $removed_in_order[] = $it;
+                $items_removed += (int) ($it['qty'] ?? 1);
+            } else {
+                $kept[] = $it;
+            }
+        }
+
+        if (empty($removed_in_order)) {
+            continue;
+        }
+
+        // Adjust product total_sold counters
+        foreach ($removed_in_order as $rem) {
+            $rQty = (int) ($rem['qty'] ?? 1);
+            $rName = (string) ($rem['name'] ?? '');
+            if ($rName !== '' && $rQty > 0) {
+                $wpdb->query($wpdb->prepare(
+                    "UPDATE $table_products SET total_sold = GREATEST(0, total_sold - %d) WHERE name = %s",
+                    $rQty,
+                    $rName
+                ));
+            }
+        }
+
+        if (empty($kept)) {
+            $wpdb->update($table_orders, array('status' => 'cancelled'), array('id' => (int) $o['id']));
+            $orders_cancelled++;
+        } else {
+            $new_qty = 0;
+            $new_amt = 0.0;
+            foreach ($kept as $k) {
+                $q = (int) ($k['qty'] ?? 1);
+                $t = isset($k['total']) ? (float) $k['total'] : ((float) ($k['price'] ?? 0) * $q);
+                $new_qty += $q;
+                $new_amt += $t;
+            }
+            $wpdb->update($table_orders, array(
+                'items_json'   => wp_json_encode($kept),
+                'total_items'  => $new_qty,
+                'total_amount' => $new_amt,
+            ), array('id' => (int) $o['id']));
+            $orders_updated++;
+        }
+    }
+
+    // Also clean matching rows from daily logs if any exist
+    foreach (array_keys($targets) as $tName) {
+        $wpdb->query($wpdb->prepare("DELETE FROM $table_logs WHERE LOWER(TRIM(product_name)) = %s", $tName));
+    }
+
+    wp_send_json_success(array(
+        'message'          => 'Removed specified items from Kitchen records.',
+        'items_removed'    => $items_removed,
+        'orders_cancelled' => $orders_cancelled,
+        'orders_updated'   => $orders_updated,
+    ));
+}
+add_action('wp_ajax_kc_kitchen_admin_purge_order_items', 'kc_kitchen_ajax_admin_purge_order_items');
+add_action('wp_ajax_nopriv_kc_kitchen_admin_purge_order_items', 'kc_kitchen_ajax_admin_purge_order_items');
