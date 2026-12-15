@@ -493,7 +493,7 @@ $theme_uri = get_template_directory_uri();
       <button type="button" class="tab-btn breakfast-btn" id="btnOpenBreakfastModal">☕ Free Breakfast</button>
       <button type="button" class="tab-btn" data-tab="menu">✏️ Menu &amp; Prices</button>
       <button type="button" class="tab-btn" data-tab="rawstock">🔒 Private Raw Stock <span class="badge-count" id="navLowStockBadge" style="display:none;">0</span></button>
-      <button type="button" class="tab-btn" data-tab="report">📄 Monthly Report</button>
+      <button type="button" class="tab-btn" data-tab="report">📄 Reports</button>
     </div>
   </header>
 
@@ -772,14 +772,25 @@ $theme_uri = get_template_directory_uri();
     </section>
 
     <!-- ==================================================================
-         TAB 4: PRINTABLE MONTHLY KITCHEN REPORT
+         TAB 4: PRINTABLE KITCHEN REPORTS (DAILY / WEEKLY / MONTHLY)
          ================================================================== -->
     <section id="tab-report" style="display:none;">
       <div class="card no-print" style="margin-bottom:1.15rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem;">
-        <div style="display:flex; align-items:center; gap:0.6rem; flex-wrap:wrap;">
-          <label for="kitchenReportMonth" style="font-size:0.82rem; font-weight:700; color:#475569;">Select Month:</label>
-          <input type="month" id="kitchenReportMonth" class="input" style="width:175px;" value="<?php echo esc_attr(current_time('Y-m')); ?>">
-          <button type="button" class="btn btn-outline" id="btnLoadMonthlyReport">↻ Load Report</button>
+        <div style="display:flex; align-items:center; gap:0.55rem; flex-wrap:wrap;">
+          <div style="display:flex; gap:0.35rem;" id="kitchenReportPeriodBtns">
+            <button type="button" class="btn btn-outline btn-sm" data-rep-period="daily">📅 Daily</button>
+            <button type="button" class="btn btn-outline btn-sm" data-rep-period="weekly">📆 Weekly</button>
+            <button type="button" class="btn btn-primary btn-sm" data-rep-period="monthly">🗓️ Monthly</button>
+          </div>
+          <span id="kitchenReportDateWrap" style="display:none; align-items:center; gap:0.4rem;">
+            <label for="kitchenReportDate" id="kitchenReportDateLabel" style="font-size:0.8rem; font-weight:700; color:#475569;">Date:</label>
+            <input type="date" id="kitchenReportDate" class="input" style="width:155px;" value="<?php echo esc_attr(current_time('Y-m-d')); ?>">
+          </span>
+          <span id="kitchenReportMonthWrap" style="display:inline-flex; align-items:center; gap:0.4rem;">
+            <label for="kitchenReportMonth" style="font-size:0.8rem; font-weight:700; color:#475569;">Month:</label>
+            <input type="month" id="kitchenReportMonth" class="input" style="width:170px;" value="<?php echo esc_attr(current_time('Y-m')); ?>">
+          </span>
+          <button type="button" class="btn btn-outline btn-sm" id="btnLoadMonthlyReport">↻ Load</button>
         </div>
         <button type="button" class="btn btn-navy" id="btnPrintKitchenReport">🖨️ Print / Save PDF</button>
       </div>
@@ -790,11 +801,11 @@ $theme_uri = get_template_directory_uri();
             <img src="<?php echo esc_url($theme_uri . '/assets/icons/metrics-192.png'); ?>" alt="Kelvin Cameo" style="width:52px; height:52px; border-radius:12px; border:2px solid var(--gold-accent);">
             <div>
               <h2 style="font-family:'Outfit',sans-serif; font-size:1.3rem; color:var(--navy);">KELVIN CAMEO RESORT HOTEL &amp; SUITES</h2>
-              <p style="font-size:0.76rem; color:var(--muted); margin-top:2px;">RC: 1513032 &bull; Kitchen &amp; Restaurant Monthly Financial &amp; Store Report<br>Opposite Technical, Kwamba &amp; Oyus, Suleja, Niger State</p>
+              <p style="font-size:0.76rem; color:var(--muted); margin-top:2px;">RC: 1513032 &bull; Kitchen &amp; Restaurant Financial &amp; Store Report<br>Opposite Technical, Kwamba &amp; Oyus, Suleja, Niger State</p>
             </div>
           </div>
           <div style="text-align:right;">
-            <div style="font-family:'Outfit',sans-serif; font-size:1.05rem; font-weight:800; color:var(--accent); text-transform:uppercase;">Kitchen Monthly Report</div>
+            <div id="repHeaderTitle" style="font-family:'Outfit',sans-serif; font-size:1.05rem; font-weight:800; color:var(--accent); text-transform:uppercase;">Kitchen Monthly Report</div>
             <div id="repMonthTitle" style="font-size:1rem; font-weight:700; color:var(--navy);">-</div>
             <div id="repGenDate" style="font-size:0.74rem; color:var(--muted);">Generated: -</div>
           </div>
@@ -1561,18 +1572,25 @@ $theme_uri = get_template_directory_uri();
         .then(res => { if (res.success) { toast(res.data.message); loadRawStocks(); } });
     };
 
-    // MONTHLY REPORT
+    // DAILY / WEEKLY / MONTHLY REPORT
+    let activeReportPeriod = 'monthly';
+
     function loadMonthlyReport() {
       const month = document.getElementById('kitchenReportMonth').value;
+      const date  = document.getElementById('kitchenReportDate').value;
       const fd = new FormData();
       fd.append('action', 'kc_kitchen_get_monthly_report');
       fd.append('token', sessionToken);
+      fd.append('period', activeReportPeriod);
+      fd.append('date', date);
       fd.append('month', month);
       fetch(AJAX_URL, { method: 'POST', body: fd })
         .then(r => r.json())
         .then(res => {
           if (!res.success) return;
           const d = res.data;
+          const hdrEl = document.getElementById('repHeaderTitle');
+          if (hdrEl) hdrEl.textContent = d.report_title || 'Kitchen Report';
           document.getElementById('repMonthTitle').textContent = d.month_label;
           document.getElementById('repGenDate').textContent = 'Generated: ' + d.generated_at;
           document.getElementById('repPaidRev').textContent = fmt(d.paid_revenue);
@@ -1607,8 +1625,30 @@ $theme_uri = get_template_directory_uri();
         });
     }
 
+    document.querySelectorAll('#kitchenReportPeriodBtns [data-rep-period]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeReportPeriod = btn.getAttribute('data-rep-period');
+        document.querySelectorAll('#kitchenReportPeriodBtns [data-rep-period]').forEach(b => {
+          b.className = (b === btn) ? 'btn btn-primary btn-sm' : 'btn btn-outline btn-sm';
+        });
+        const dateWrap  = document.getElementById('kitchenReportDateWrap');
+        const dateLbl   = document.getElementById('kitchenReportDateLabel');
+        const monthWrap = document.getElementById('kitchenReportMonthWrap');
+        if (activeReportPeriod === 'monthly') {
+          dateWrap.style.display  = 'none';
+          monthWrap.style.display = 'inline-flex';
+        } else {
+          dateWrap.style.display  = 'inline-flex';
+          monthWrap.style.display = 'none';
+          dateLbl.textContent = activeReportPeriod === 'weekly' ? 'Week Ending:' : 'Date:';
+        }
+        loadMonthlyReport();
+      });
+    });
+
     document.getElementById('btnLoadMonthlyReport').addEventListener('click', loadMonthlyReport);
     document.getElementById('kitchenReportMonth').addEventListener('change', loadMonthlyReport);
+    document.getElementById('kitchenReportDate').addEventListener('change', loadMonthlyReport);
     document.getElementById('btnPrintKitchenReport').addEventListener('click', () => window.print());
 
     // ==================================================================

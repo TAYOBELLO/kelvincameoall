@@ -1035,7 +1035,7 @@ add_action('wp_ajax_kc_kitchen_reset_day', 'kc_kitchen_ajax_reset_day');
 add_action('wp_ajax_nopriv_kc_kitchen_reset_day', 'kc_kitchen_ajax_reset_day');
 
 /**
- * AJAX: Monthly Report
+ * AJAX: Daily, Weekly & Monthly Kitchen Report
  */
 function kc_kitchen_ajax_get_monthly_report() {
     if (!kc_kitchen_verify_staff_session()) {
@@ -1046,21 +1046,60 @@ function kc_kitchen_ajax_get_monthly_report() {
     $table_orders = $wpdb->prefix . 'kc_kitchen_orders';
     $table_raw    = $wpdb->prefix . 'kc_kitchen_raw_stocks';
 
+    $period = sanitize_text_field($_REQUEST['period'] ?? 'monthly');
+    if (!in_array($period, array('daily', 'weekly', 'monthly'), true)) {
+        $period = 'monthly';
+    }
+
+    $date = sanitize_text_field($_REQUEST['date'] ?? current_time('Y-m-d'));
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+        $date = current_time('Y-m-d');
+    }
+
     $month = sanitize_text_field($_REQUEST['month'] ?? current_time('Y-m'));
     if (!preg_match('/^\d{4}-\d{2}$/', $month)) {
         $month = current_time('Y-m');
     }
-    $month_label = date('F Y', strtotime($month . '-01'));
 
-    $orders = $wpdb->get_results(
-        $wpdb->prepare(
-            "SELECT * FROM $table_orders 
-             WHERE DATE_FORMAT(created_at, '%%Y-%%m') = %s AND status = 'completed' 
-             ORDER BY id DESC",
-            $month
-        ),
-        ARRAY_A
-    );
+    if ($period === 'daily') {
+        $report_title = 'Kitchen Daily Report';
+        $month_label  = date('l, F j, Y', strtotime($date));
+        $orders = $wpdb->get_results(
+            $wpdb->prepare(
+                "SELECT * FROM $table_orders
+                 WHERE DATE(created_at) = %s AND status = 'completed'
+                 ORDER BY id DESC",
+                $date
+            ),
+            ARRAY_A
+        );
+    } elseif ($period === 'weekly') {
+        $start_date   = date('Y-m-d', strtotime($date . ' -6 days'));
+        $report_title = 'Kitchen Weekly Report';
+        $month_label  = date('M j', strtotime($start_date)) . ' – ' . date('M j, Y', strtotime($date));
+        $orders = $wpdb->get_results(
+            $wpdb->prepare(
+                "SELECT * FROM $table_orders
+                 WHERE DATE(created_at) >= %s AND DATE(created_at) <= %s AND status = 'completed'
+                 ORDER BY id DESC",
+                $start_date,
+                $date
+            ),
+            ARRAY_A
+        );
+    } else {
+        $report_title = 'Kitchen Monthly Report';
+        $month_label  = date('F Y', strtotime($month . '-01'));
+        $orders = $wpdb->get_results(
+            $wpdb->prepare(
+                "SELECT * FROM $table_orders 
+                 WHERE DATE_FORMAT(created_at, '%%Y-%%m') = %s AND status = 'completed' 
+                 ORDER BY id DESC",
+                $month
+            ),
+            ARRAY_A
+        );
+    }
 
     $paid_revenue   = 0.0;
     $paid_orders    = 0;
@@ -1139,6 +1178,8 @@ function kc_kitchen_ajax_get_monthly_report() {
     }
 
     wp_send_json_success(array(
+        'period'              => $period,
+        'report_title'        => $report_title,
         'month'               => $month,
         'month_label'         => $month_label,
         'generated_at'        => current_time('M j, Y g:i A'),
