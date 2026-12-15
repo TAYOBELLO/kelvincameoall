@@ -1405,3 +1405,177 @@ function kc_kitchen_ajax_admin_purge_order_items() {
 }
 add_action('wp_ajax_kc_kitchen_admin_purge_order_items', 'kc_kitchen_ajax_admin_purge_order_items');
 add_action('wp_ajax_nopriv_kc_kitchen_admin_purge_order_items', 'kc_kitchen_ajax_admin_purge_order_items');
+
+/**
+ * AJAX: List Kitchen Orders (for Cashier Order History & Editing)
+ */
+function kc_kitchen_ajax_get_orders() {
+    if (!kc_kitchen_verify_staff_session()) {
+        wp_send_json_error(array('message' => 'Session expired. Please sign in again.'), 403);
+    }
+
+    global $wpdb;
+    $table_orders = $wpdb->prefix . 'kc_kitchen_orders';
+    $month = sanitize_text_field($_REQUEST['month'] ?? '');
+
+    if ($month && preg_match('/^\d{4}-\d{2}$/', $month)) {
+        $orders = $wpdb->get_results($wpdb->prepare(
+            "SELECT * FROM $table_orders WHERE status = 'completed' AND DATE_FORMAT(created_at, '%%Y-%%m') = %s ORDER BY id DESC LIMIT 120",
+            $month
+        ), ARRAY_A);
+    } else {
+        $orders = $wpdb->get_results(
+            "SELECT * FROM $table_orders WHERE status = 'completed' ORDER BY id DESC LIMIT 80",
+            ARRAY_A
+        );
+    }
+
+    foreach ($orders as &$o) {
+        $o['items'] = json_decode($o['items_json'], true) ?: array();
+    }
+    unset($o);
+
+    wp_send_json_success(array('orders' => $orders));
+}
+add_action('wp_ajax_kc_kitchen_get_orders', 'kc_kitchen_ajax_get_orders');
+add_action('wp_ajax_nopriv_kc_kitchen_get_orders', 'kc_kitchen_ajax_get_orders');
+
+/**
+ * AJAX: Cashier Edit / Update an Existing Kitchen Order
+ */
+function kc_kitchen_ajax_update_order() {
+    if (!kc_kitchen_verify_staff_session()) {
+        wp_send_json_error(array('message' => 'Session expired. Please sign in again.'), 403);
+    }
+
+    global $wpdb;
+    $table_orders   = $wpdb->prefix . 'kc_kitchen_orders';
+    $table_products = $wpdb->prefix . 'kc_kitchen_products';
+
+    $order_id = (int) ($_POST['order_id'] ?? 0);
+    if ($order_id <= 0) {
+        wp_send_json_error(array('message' => 'Invalid order ID.'));
+    }
+
+    $existing = $wpdb->get_row($wpdb->prepare("SELECT * FROM $table_orders WHERE id = %d", $order_id), ARRAY_A);
+    if (!$existing) {
+        wp_send_json_error(array('message' => 'Order not found.'));
+    }
+
+    $items_raw = wp_unslash($_POST['items'] ?? '[]');
+    $new_items = json_decode($items_raw, true);
+    if (!is_array($new_items) || empty($new_items)) {
+        wp_send_json_error(array('message' => 'An order must have at least 1 item. Use Delete/Void to remove the entire order.'));
+    }
+
+    $customer_name  = sanitize_text_field($_POST['customer_name'] ?? $existing['customer_name']);
+    $room_number    = sanitize_text_field($_POST['room_number'] ?? $existing['room_number']);
+    $payment_method = sanitize_text_field($_POST['payment_method'] ?? $existing['payment_method']);
+    $is_comp        = (strtolower($payment_method) === 'complimentary');
+
+    // Revert previous product total_sold counts
+    $old_items = json_decode($existing['items_json'], true) ?: array();
+    foreach ($old_items as $oi) {
+        $oName = (string) ($oi['name'] ?? '');
+        $oQty  = (int) ($oi['qty'] ?? 0);
+        if ($oName !== '' && $oQty > 0) {
+            $wpdb->query($wpdb->prepare(
+                "UPDATE $table_products SET total_sold = GREATEST(0, total_sold - %d) WHERE name = %s",
+                $oQty,
+                $oName
+            ));
+        }
+    }
+
+    $sanitized_items = array();
+    $total_items     = 0;
+    $total_amount    = 0.0;
+
+    foreach ($new_items as $ni) {
+        $name  = sanitize_text_field($ni['name'] ?? '');
+        $qty   = max(1, (int) ($ni['qty'] ?? 1));
+        $price = $is_comp ? 0.0 : max(0.0, (float) ($ni['price'] ?? 0));
+        if ($name === '') continue;
+        $line_total = round($price * $qty, 2);
+        $sanitized_items[] = array(
+            'id'    => isset($ni['id']) ? (int) $ni['id'] : 0,
+            'name'  => $name,
+            'price' => $price,
+            'qty'   => $qty,
+            'total' => $line_total,
+        );
+        $total_items  += $qty;
+        $total_amount += $line_total;
+
+        // Apply new product total_sold count
+        $wpdb->query($wpdb->prepare(
+            "UPDATE $table_products SET total_sold = total_sold + %d WHERE name = %s",
+            $qty,
+            $name
+        ));
+    }
+
+    if (empty($sanitized_items)) {
+        wp_send_json_error(array('message' => 'Please include at least one valid item name.'));
+    }
+
+    $wpdb->update($table_orders, array(
+        'items_json'     => wp_json_encode($sanitized_items),
+        'total_items'    => $total_items,
+        'total_amount'   => $is_comp ? 0.0 : round($total_amount, 2),
+        'customer_name'  => $customer_name ?: 'Walk-in Guest',
+        'room_number'    => $room_number,
+        'payment_method' => $payment_method ?: 'pos',
+    ), array('id' => $order_id));
+
+    wp_send_json_success(array(
+        'message'      => "Order {$existing['receipt_no']} updated successfully.",
+        'total_amount' => $is_comp ? 0.0 : round($total_amount, 2),
+        'total_items'  => $total_items,
+    ));
+}
+add_action('wp_ajax_kc_kitchen_update_order', 'kc_kitchen_ajax_update_order');
+add_action('wp_ajax_nopriv_kc_kitchen_update_order', 'kc_kitchen_ajax_update_order');
+
+/**
+ * AJAX: Cashier Delete / Void a Kitchen Order
+ */
+function kc_kitchen_ajax_delete_order() {
+    if (!kc_kitchen_verify_staff_session()) {
+        wp_send_json_error(array('message' => 'Session expired. Please sign in again.'), 403);
+    }
+
+    global $wpdb;
+    $table_orders   = $wpdb->prefix . 'kc_kitchen_orders';
+    $table_products = $wpdb->prefix . 'kc_kitchen_products';
+
+    $order_id = (int) ($_POST['order_id'] ?? 0);
+    if ($order_id <= 0) {
+        wp_send_json_error(array('message' => 'Invalid order ID.'));
+    }
+
+    $existing = $wpdb->get_row($wpdb->prepare("SELECT * FROM $table_orders WHERE id = %d", $order_id), ARRAY_A);
+    if (!$existing) {
+        wp_send_json_error(array('message' => 'Order not found.'));
+    }
+
+    if ($existing['status'] === 'completed') {
+        $old_items = json_decode($existing['items_json'], true) ?: array();
+        foreach ($old_items as $oi) {
+            $oName = (string) ($oi['name'] ?? '');
+            $oQty  = (int) ($oi['qty'] ?? 0);
+            if ($oName !== '' && $oQty > 0) {
+                $wpdb->query($wpdb->prepare(
+                    "UPDATE $table_products SET total_sold = GREATEST(0, total_sold - %d) WHERE name = %s",
+                    $oQty,
+                    $oName
+                ));
+            }
+        }
+    }
+
+    $wpdb->update($table_orders, array('status' => 'cancelled'), array('id' => $order_id));
+    wp_send_json_success(array('message' => "Order {$existing['receipt_no']} has been voided and removed from records."));
+}
+add_action('wp_ajax_kc_kitchen_delete_order', 'kc_kitchen_ajax_delete_order');
+add_action('wp_ajax_nopriv_kc_kitchen_delete_order', 'kc_kitchen_ajax_delete_order');

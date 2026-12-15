@@ -489,6 +489,7 @@ $theme_uri = get_template_directory_uri();
 
     <div class="nav-tabs">
       <button type="button" class="tab-btn active" data-tab="pos">🍽️ POS &amp; Orders</button>
+      <button type="button" class="tab-btn" data-tab="orders">🧾 Edit Orders</button>
       <button type="button" class="tab-btn breakfast-btn" id="btnOpenBreakfastModal">☕ Free Breakfast</button>
       <button type="button" class="tab-btn" data-tab="menu">✏️ Menu &amp; Prices</button>
       <button type="button" class="tab-btn" data-tab="rawstock">🔒 Private Raw Stock <span class="badge-count" id="navLowStockBadge" style="display:none;">0</span></button>
@@ -880,7 +881,96 @@ $theme_uri = get_template_directory_uri();
       </div>
     </section>
 
+    <!-- ==================================================================
+         TAB: CASHIER ORDERS HISTORY & EDIT ORDERS
+         ================================================================== -->
+    <section id="tab-orders" style="display:none;">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem; margin-bottom:1rem;">
+          <div>
+            <h3 style="font-family:'Outfit',sans-serif; font-size:1.15rem; color:var(--navy); margin:0;">🧾 Kitchen Orders — View, Edit &amp; Manage</h3>
+            <div style="font-size:0.8rem; color:var(--muted); margin-top:2px;">Click <strong>✏️ Edit</strong> on any order to change items, quantities, prices, guest/room, or payment method.</div>
+          </div>
+          <div style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center;">
+            <input type="month" id="ordersFilterMonth" class="input" style="width:auto;" value="<?php echo esc_attr(current_time('Y-m')); ?>">
+            <input type="text" id="ordersSearchInput" class="input" placeholder="🔍 Search receipt, guest, dish..." style="max-width:230px;">
+            <button type="button" class="btn btn-outline btn-sm" id="btnReloadOrders">↻ Refresh</button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Date &amp; Receipt</th>
+                <th>Guest / Room</th>
+                <th>Dishes Ordered</th>
+                <th>Method</th>
+                <th>Total</th>
+                <th style="text-align:right;">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="kitchenOrdersTableBody">
+              <tr><td colspan="6" style="text-align:center; padding:1.5rem; color:var(--muted);">Loading kitchen orders...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
   </main>
+
+  <!-- MODAL: EDIT KITCHEN ORDER -->
+  <div class="modal-bg" id="editOrderModal">
+    <div class="modal-box" style="max-width:620px; width:96%;">
+      <div class="modal-head">
+        <h3 id="editOrderModalTitle">✏️ Edit Kitchen Order</h3>
+        <button type="button" class="modal-close" onclick="closeModal('editOrderModal')">&times;</button>
+      </div>
+      <div style="padding:1rem;">
+        <input type="hidden" id="editOrderId" value="0">
+        <div class="form-grid-2" style="margin-bottom:0.75rem;">
+          <div>
+            <label class="field-label">Guest / Customer Name</label>
+            <input type="text" id="editOrderCustomer" class="input" placeholder="Walk-in Guest">
+          </div>
+          <div>
+            <label class="field-label">Room / Table No.</label>
+            <input type="text" id="editOrderRoom" class="input" placeholder="e.g. Room 405">
+          </div>
+        </div>
+        <div style="margin-bottom:0.85rem;">
+          <label class="field-label">Payment Method</label>
+          <select id="editOrderPayment" class="select" onchange="window.recalcEditOrderTotal()">
+            <option value="pos">💳 POS Card</option>
+            <option value="cash">💵 Cash</option>
+            <option value="transfer">🏦 Bank Transfer</option>
+            <option value="room">🛏️ Charge to Room</option>
+            <option value="complimentary">☕ Free Complimentary (₦0)</option>
+          </select>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
+          <label class="field-label" style="margin:0;">Order Items (Edit Name, Price, Qty or Remove)</label>
+          <button type="button" class="btn btn-outline btn-sm" onclick="window.addEditOrderRow()">+ Add Dish</button>
+        </div>
+        <div id="editOrderItemsContainer" style="display:flex; flex-direction:column; gap:0.45rem; max-height:240px; overflow-y:auto; padding:0.5rem; background:#f8fafc; border:1px solid var(--border); border-radius:10px; margin-bottom:0.85rem;"></div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; padding:0.75rem 0.9rem; background:#eff6ff; border:1px solid #bfdbfe; border-radius:10px; margin-bottom:1rem;">
+          <span style="font-size:0.85rem; font-weight:700; color:var(--navy);">Updated Order Total</span>
+          <strong id="editOrderTotalPreview" style="font-size:1.15rem; color:var(--navy);">₦0</strong>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+          <button type="button" class="btn btn-outline btn-sm" style="color:var(--red); border-color:#fca5a5;" id="btnVoidOrderInModal">🗑️ Void / Delete Order</button>
+          <div style="display:flex; gap:0.5rem;">
+            <button type="button" class="btn btn-outline" onclick="closeModal('editOrderModal')">Cancel</button>
+            <button type="button" class="btn btn-green" id="btnSaveEditedOrder">💾 Save Order Changes</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- MODAL: FREE COMPLIMENTARY BREAKFAST QUICK LOG -->
   <div class="modal-bg" id="breakfastModal">
@@ -1019,9 +1109,10 @@ $theme_uri = get_template_directory_uri();
         const target = btn.getAttribute('data-tab');
         document.querySelectorAll('.tab-btn[data-tab]').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
-        ['pos', 'menu', 'rawstock', 'report'].forEach(t => {
+        ['pos', 'orders', 'menu', 'rawstock', 'report'].forEach(t => {
           document.getElementById('tab-' + t).style.display = (t === target) ? 'block' : 'none';
         });
+        if (target === 'orders') loadKitchenOrders();
         if (target === 'menu') renderEditMenuTable();
         if (target === 'rawstock') checkRawStoreLock();
         if (target === 'report') loadMonthlyReport();
@@ -1519,6 +1610,177 @@ $theme_uri = get_template_directory_uri();
     document.getElementById('btnLoadMonthlyReport').addEventListener('click', loadMonthlyReport);
     document.getElementById('kitchenReportMonth').addEventListener('change', loadMonthlyReport);
     document.getElementById('btnPrintKitchenReport').addEventListener('click', () => window.print());
+
+    // ==================================================================
+    // CASHIER ORDER HISTORY & EDIT ORDERS
+    // ==================================================================
+    let kitchenOrdersCache = [];
+    let editingOrderItems = [];
+
+    function loadKitchenOrders() {
+      const month = document.getElementById('ordersFilterMonth').value;
+      const fd = new FormData();
+      fd.append('action', 'kc_kitchen_get_orders');
+      fd.append('token', sessionToken);
+      fd.append('month', month);
+      fetch(AJAX_URL, { method: 'POST', body: fd })
+        .then(r => r.json())
+        .then(res => {
+          if (!res.success) { toast(res.data?.message || 'Failed to load orders', true); return; }
+          kitchenOrdersCache = res.data.orders || [];
+          renderKitchenOrdersTable();
+        });
+    }
+
+    function renderKitchenOrdersTable() {
+      const tbody = document.getElementById('kitchenOrdersTableBody');
+      if (!tbody) return;
+      const q = (document.getElementById('ordersSearchInput').value || '').trim().toLowerCase();
+      const list = kitchenOrdersCache.filter(o => {
+        if (!q) return true;
+        const itemsTxt = (o.items || []).map(i => i.name).join(' ');
+        return `${o.receipt_no} ${o.customer_name} ${o.room_number} ${o.payment_method} ${itemsTxt}`.toLowerCase().includes(q);
+      });
+
+      if (!list.length) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:1.5rem; color:var(--muted);">No kitchen orders found for this month.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = list.map(o => {
+        const itemsSummary = (o.items || []).map(i => `${esc(i.name)} ×${i.qty}`).join(', ');
+        const pmBadge = o.payment_method === 'complimentary'
+          ? '<span style="background:#fef3c7; color:#92400e; padding:2px 8px; border-radius:999px; font-size:0.72rem; font-weight:700;">FREE COMP</span>'
+          : `<span style="background:#f1f5f9; color:var(--navy); padding:2px 8px; border-radius:999px; font-size:0.72rem; font-weight:700; text-transform:uppercase;">${esc(o.payment_method)}</span>`;
+        return `
+          <tr>
+            <td><strong>${esc(o.receipt_no)}</strong><div style="font-size:0.73rem; color:var(--muted);">${esc((o.created_at || '').slice(0, 16))}</div></td>
+            <td><strong>${esc(o.customer_name || 'Walk-in Guest')}</strong>${o.room_number ? `<div style="font-size:0.73rem; color:var(--muted);">${esc(o.room_number)}</div>` : ''}</td>
+            <td style="max-width:290px;">${itemsSummary || '-'}</td>
+            <td>${pmBadge}</td>
+            <td><strong>${fmt(o.total_amount)}</strong></td>
+            <td style="text-align:right; white-space:nowrap;">
+              <button type="button" class="btn btn-outline btn-sm" onclick="window.openEditOrderModal(${o.id})">✏️ Edit</button>
+              <button type="button" class="btn btn-outline btn-sm" style="color:var(--red);" onclick="window.voidKitchenOrder(${o.id}, '${esc(o.receipt_no)}')">🗑️</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    window.openEditOrderModal = function(orderId) {
+      const ord = kitchenOrdersCache.find(o => Number(o.id) === Number(orderId));
+      if (!ord) return;
+      document.getElementById('editOrderId').value = ord.id;
+      document.getElementById('editOrderModalTitle').textContent = '✏️ Edit Order ' + ord.receipt_no;
+      document.getElementById('editOrderCustomer').value = ord.customer_name || '';
+      document.getElementById('editOrderRoom').value = ord.room_number || '';
+      document.getElementById('editOrderPayment').value = ord.payment_method || 'pos';
+
+      editingOrderItems = (ord.items || []).map(it => ({
+        id: it.id || 0,
+        name: it.name || '',
+        price: Number(it.price || 0),
+        qty: Math.max(1, Number(it.qty || 1))
+      }));
+      renderEditOrderRows();
+      document.getElementById('editOrderModal').classList.add('open');
+    };
+
+    function renderEditOrderRows() {
+      const box = document.getElementById('editOrderItemsContainer');
+      if (!editingOrderItems.length) {
+        box.innerHTML = '<div style="text-align:center; padding:0.75rem; color:var(--muted); font-size:0.8rem;">No items left. Add a dish or click Void / Delete Order below.</div>';
+        window.recalcEditOrderTotal();
+        return;
+      }
+      box.innerHTML = editingOrderItems.map((it, idx) => `
+        <div style="display:grid; grid-template-columns:2fr 1fr 0.7fr auto; gap:0.4rem; align-items:center;">
+          <input type="text" class="input" value="${esc(it.name)}" placeholder="Dish name" oninput="window.updateEditOrderRow(${idx}, 'name', this.value)">
+          <input type="number" class="input" value="${it.price}" min="0" step="100" placeholder="Price" oninput="window.updateEditOrderRow(${idx}, 'price', this.value)">
+          <input type="number" class="input" value="${it.qty}" min="1" placeholder="Qty" oninput="window.updateEditOrderRow(${idx}, 'qty', this.value)">
+          <button type="button" class="btn btn-outline btn-sm" style="color:var(--red); padding:0.4rem 0.55rem;" onclick="window.removeEditOrderRow(${idx})">✕</button>
+        </div>
+      `).join('');
+      window.recalcEditOrderTotal();
+    }
+
+    window.addEditOrderRow = function() {
+      editingOrderItems.push({ id: 0, name: '', price: 0, qty: 1 });
+      renderEditOrderRows();
+    };
+
+    window.updateEditOrderRow = function(idx, field, val) {
+      if (!editingOrderItems[idx]) return;
+      if (field === 'name') editingOrderItems[idx].name = val;
+      else if (field === 'price') editingOrderItems[idx].price = Math.max(0, Number(val) || 0);
+      else if (field === 'qty') editingOrderItems[idx].qty = Math.max(1, parseInt(val, 10) || 1);
+      window.recalcEditOrderTotal();
+    };
+
+    window.removeEditOrderRow = function(idx) {
+      editingOrderItems.splice(idx, 1);
+      renderEditOrderRows();
+    };
+
+    window.recalcEditOrderTotal = function() {
+      const isComp = document.getElementById('editOrderPayment').value === 'complimentary';
+      const total = isComp ? 0 : editingOrderItems.reduce((s, it) => s + (Number(it.price || 0) * Math.max(1, Number(it.qty || 1))), 0);
+      document.getElementById('editOrderTotalPreview').textContent = fmt(total);
+    };
+
+    document.getElementById('btnSaveEditedOrder').addEventListener('click', () => {
+      const orderId = document.getElementById('editOrderId').value;
+      const validItems = editingOrderItems.filter(it => (it.name || '').trim() !== '');
+      if (!validItems.length) {
+        toast('Add at least one dish, or click Void / Delete Order to remove it.', true);
+        return;
+      }
+      const fd = new FormData();
+      fd.append('action', 'kc_kitchen_update_order');
+      fd.append('token', sessionToken);
+      fd.append('order_id', orderId);
+      fd.append('customer_name', document.getElementById('editOrderCustomer').value.trim());
+      fd.append('room_number', document.getElementById('editOrderRoom').value.trim());
+      fd.append('payment_method', document.getElementById('editOrderPayment').value);
+      fd.append('items', JSON.stringify(validItems));
+      fetch(AJAX_URL, { method: 'POST', body: fd })
+        .then(r => r.json())
+        .then(res => {
+          if (!res.success) { toast(res.data?.message || 'Could not update order', true); return; }
+          toast(res.data.message);
+          closeModal('editOrderModal');
+          loadKitchenOrders();
+          loadPosData();
+        });
+    });
+
+    window.voidKitchenOrder = function(orderId, receiptNo) {
+      if (!confirm('Void and remove order ' + receiptNo + ' from Kitchen records?')) return;
+      const fd = new FormData();
+      fd.append('action', 'kc_kitchen_delete_order');
+      fd.append('token', sessionToken);
+      fd.append('order_id', orderId);
+      fetch(AJAX_URL, { method: 'POST', body: fd })
+        .then(r => r.json())
+        .then(res => {
+          if (!res.success) { toast(res.data?.message || 'Could not void order', true); return; }
+          toast(res.data.message);
+          closeModal('editOrderModal');
+          loadKitchenOrders();
+          loadPosData();
+        });
+    };
+
+    document.getElementById('btnVoidOrderInModal').addEventListener('click', () => {
+      const orderId = document.getElementById('editOrderId').value;
+      const title = document.getElementById('editOrderModalTitle').textContent.replace('✏️ Edit Order ', '');
+      window.voidKitchenOrder(orderId, title);
+    });
+
+    document.getElementById('ordersFilterMonth').addEventListener('change', loadKitchenOrders);
+    document.getElementById('ordersSearchInput').addEventListener('input', renderKitchenOrdersTable);
+    document.getElementById('btnReloadOrders').addEventListener('click', loadKitchenOrders);
 
     // INIT
     if (sessionToken) {
