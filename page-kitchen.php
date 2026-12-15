@@ -492,7 +492,7 @@ $theme_uri = get_template_directory_uri();
       <button type="button" class="tab-btn" data-tab="orders">🧾 Edit Orders</button>
       <button type="button" class="tab-btn breakfast-btn" id="btnOpenBreakfastModal">☕ Free Breakfast</button>
       <button type="button" class="tab-btn" data-tab="menu">✏️ Menu &amp; Prices</button>
-      <button type="button" class="tab-btn" data-tab="rawstock">🔒 Private Raw Stock <span class="badge-count" id="navLowStockBadge" style="display:none;">0</span></button>
+      <button type="button" class="tab-btn" data-tab="rawstock">📦 Raw Stock <span class="badge-count" id="navLowStockBadge" style="display:none;">0</span></button>
       <button type="button" class="tab-btn" data-tab="report">📄 Reports</button>
     </div>
   </header>
@@ -661,24 +661,10 @@ $theme_uri = get_template_directory_uri();
     </section>
 
     <!-- ==================================================================
-         TAB 3: PRIVATE KITCHEN RAW STOCKS & LOW STOCK STORE
+         TAB 3: KITCHEN RAW STOCKS & LOW STOCK STORE
          ================================================================== -->
     <section id="tab-rawstock" style="display:none;">
-      <!-- Private Lock Banner -->
-      <div id="rawStockLockCard" class="card" style="text-align:center; padding:2.5rem 1.5rem;">
-        <div style="font-size:2.4rem; margin-bottom:0.5rem;">🔒</div>
-        <h3 style="font-family:'Outfit',sans-serif; font-size:1.25rem; color:var(--navy); margin-bottom:0.4rem;">Private Kitchen Raw Stock &amp; Store Inventory</h3>
-        <p style="color:var(--muted); font-size:0.88rem; max-width:460px; margin:0 auto 1.25rem;">
-          This section contains private kitchen raw foodstuffs, store quantities, low-stock thresholds, and unit costs. Click below to unlock for storekeeping.
-        </p>
-        <div style="display:inline-flex; gap:0.5rem; align-items:center; flex-wrap:wrap; justify-content:center;">
-          <input type="password" id="rawStorePinInput" class="input" placeholder="Enter Store PIN" style="width:190px; text-align:center; font-weight:700;" maxlength="4">
-          <button type="button" class="btn btn-navy" id="btnUnlockRawStore">🔓 Unlock Private Store</button>
-        </div>
-      </div>
-
-      <!-- Unlocked Private Raw Stock Content -->
-      <div id="rawStockContent" style="display:none;">
+      <div id="rawStockContent" style="display:block;">
         <div class="kpi-strip">
           <div class="kpi-box">
             <div class="lbl">Total Raw Stock Items</div>
@@ -701,7 +687,6 @@ $theme_uri = get_template_directory_uri();
         <div class="card" style="margin-bottom:1.15rem;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem;">
             <h3 style="font-family:'Outfit',sans-serif; font-size:1.05rem; color:var(--navy);">➕ Add Kitchen Raw Stock Item</h3>
-            <button type="button" class="btn btn-outline btn-sm" id="btnLockRawStore">🔒 Lock Store</button>
           </div>
           <div style="display:grid; grid-template-columns:2fr 1.2fr 0.8fr 0.8fr 0.9fr 1fr auto; gap:0.5rem; align-items:end;">
             <div>
@@ -1443,28 +1428,8 @@ $theme_uri = get_template_directory_uri();
 
     // PRIVATE RAW STOCKS & LOW STOCK STORE
     function checkRawStoreLock() {
-      document.getElementById('rawStockLockCard').style.display = rawUnlocked ? 'none' : 'block';
-      document.getElementById('rawStockContent').style.display = rawUnlocked ? 'block' : 'none';
-      if (rawUnlocked) loadRawStocks();
+      loadRawStocks();
     }
-
-    document.getElementById('btnUnlockRawStore').addEventListener('click', () => {
-      const p = document.getElementById('rawStorePinInput').value.trim();
-      if (p === '1122' || p === '5957' || p === '1613') {
-        rawUnlocked = true;
-        sessionStorage.setItem('kc_kitchen_raw_unlocked', '1');
-        document.getElementById('rawStorePinInput').value = '';
-        checkRawStoreLock();
-        toast('Private Kitchen Raw Stock Store unlocked.');
-      } else {
-        toast('Invalid Store PIN.', true);
-      }
-    });
-    document.getElementById('btnLockRawStore').addEventListener('click', () => {
-      rawUnlocked = false;
-      sessionStorage.removeItem('kc_kitchen_raw_unlocked');
-      checkRawStoreLock();
-    });
 
     function loadRawStocks(silent = false) {
       const fd = new FormData();
@@ -1479,7 +1444,6 @@ $theme_uri = get_template_directory_uri();
           const badge = document.getElementById('navLowStockBadge');
           badge.textContent = lowCount;
           badge.style.display = lowCount > 0 ? 'inline-block' : 'none';
-          if (silent && !rawUnlocked) return;
           document.getElementById('rawKpiTotal').textContent = res.data.total_items || 0;
           document.getElementById('rawKpiLow').textContent = lowCount;
           document.getElementById('rawKpiValue').textContent = fmt(res.data.total_value || 0);
