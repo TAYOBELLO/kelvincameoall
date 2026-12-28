@@ -112,6 +112,27 @@ function kc_staff_ai_table_exists($table_name) {
 }
 
 /**
+ * Convert Store bulk unit (Pack / Crate / Carton) into Bar single-bottle/can units.
+ */
+function kc_staff_ai_bar_units_per_store_unit($unit, $item_name = '') {
+    $u = strtolower(trim((string) $unit));
+    $n = strtolower(trim((string) $item_name));
+    if (preg_match('/\b(pack|packs|dozen|dozens)\b/', $u)) {
+        return 12;
+    }
+    if (preg_match('/\b(crate|crates|case|cases)\b/', $u)) {
+        return 12;
+    }
+    if (preg_match('/\b(carton|cartons|box|boxes|tray|trays)\b/', $u)) {
+        if (preg_match('/\b(can|coke|coca|fanta|sprite|malt|energy|fearless|predator|monster|bullet|water|schweppes|fayrouz)\b/', $n)) {
+            return 24;
+        }
+        return 12;
+    }
+    return 1;
+}
+
+/**
  * Normalize an item name into core searchable tokens so e.g.
  * "Bottle Water" matches "Bottled Water (Pack)",
  * "Parboiled Rice (50kg Bag)" matches "Rice (50kg Bag)",
@@ -443,6 +464,8 @@ function kc_staff_ai_plan_with_gemini($api_key, $department, $message, $is_admin
         . "Actions:\n"
         . "- reception_checkin: {guest_name, guest_phone, guest_email, room_number, room_type, nights, amount_paid, payment_method, booking_status (checked_in|reserved), notes}\n"
         . "- reception_checkout: {room_number, guest_name}\n"
+        . "- reception_extend_stay: {room_number, guest_name, extra_nights}\n"
+        . "- reception_swap_room: {from_room, to_room}\n"
         . "- reception_record_payment: {room_number, booking_ref, guest_name, amount, payment_method}\n"
         . "- reception_room_status: {room_number, status (available|cleaning|maintenance|occupied|reserved)}\n"
         . "- reception_update_price: {room_number, room_type, rate, apply_to_all}\n"
@@ -654,6 +677,39 @@ function kc_staff_ai_parse_local($department, $message, $is_admin) {
 
     if ($is_reception_intent) {
         $room_num = kc_staff_ai_extract_room_number($message);
+
+        // Extend stay ("Extend room 401 by 2 nights", "Add 1 night to room 401")
+        if (preg_match('/\b(extend|add\s+\d+\s*(?:more\s+)?night|extra\s+night|stay\s+longer|renew)\b/i', $t)) {
+            $extra = kc_staff_ai_extract_nights($message);
+            if ($extra <= 1 && preg_match('/\b(?:by|add|for)\s+(\d{1,2})\b/i', $t, $m)) {
+                $extra = max(1, intval($m[1]));
+            }
+            return array('action' => 'reception_extend_stay', 'params' => array(
+                'room_number'  => $room_num,
+                'guest_name'   => kc_staff_ai_extract_guest_name($message),
+                'extra_nights' => $extra,
+            ));
+        }
+
+        // Room swap / move ("Move room 401 to room 405", "Swap 401 to A-01")
+        if (preg_match('/\b(move|swap|switch|transfer|relocate|change)\b.*\b(to|into)\b/i', $t)
+            && !preg_match('/\b(price|rate|tariff|cleaning|maintenance|available|store|kitchen|bar)\b/i', $t)) {
+            $rooms_found = array();
+            if (preg_match_all('/\b(?:(?:room|rm)\s*#?\s*([a-z]{0,4}-?[0-9]{1,4}[a-z]?)|([AM]-[0-9]{2,3}|UK-[0-9]{2,3}|LN-[0-9]{2,3}|GN-[0-9]{2,3}|[0-9]{3}))\b/i', $message, $ms, PREG_SET_ORDER)) {
+                foreach ($ms as $m) {
+                    $val = strtoupper(!empty($m[1]) ? $m[1] : ($m[2] ?? ''));
+                    if ($val !== '' && !in_array($val, $rooms_found, true)) {
+                        $rooms_found[] = $val;
+                    }
+                }
+            }
+            if (count($rooms_found) >= 2) {
+                return array('action' => 'reception_swap_room', 'params' => array(
+                    'from_room' => $rooms_found[0],
+                    'to_room'   => $rooms_found[1],
+                ));
+            }
+        }
 
         if (preg_match('/\b(check[\s-]?out|checkout|release room|vacate|depart)\b/i', $t)) {
             $guest = '';
@@ -974,12 +1030,14 @@ function kc_staff_ai_execute_plan($plan, $department, $staff_name, $is_admin) {
                         }
                     }
                     if ($bar_best) {
-                        $add_int = max(1, intval(round($pull)));
+                        $mult = kc_staff_ai_bar_units_per_store_unit($store_item['unit'], $store_item['item_name']);
+                        $add_int = max(1, intval(round($pull * $mult)));
                         $wpdb->query($wpdb->prepare(
                             "UPDATE $t_bar SET new_stock = new_stock + %d, current_stock = current_stock + %d WHERE id = %d",
                             $add_int, $add_int, $bar_best['id']
                         ));
-                        $credited_msg = " + Restocked **{$bar_best['name']}** at Bar (+{$add_int})";
+                        $unit_note = ($mult > 1) ? " (+{$add_int} units @ {$mult}/{$store_item['unit']})" : " (+{$add_int})";
+                        $credited_msg = " + Restocked **{$bar_best['name']}** at Bar{$unit_note}";
                     }
                 }
             } else {
@@ -1128,6 +1186,98 @@ function kc_staff_ai_execute_plan($plan, $department, $staff_name, $is_admin) {
                 'refresh' => true,
                 'mood'    => 'success',
                 'badge'   => "Room {$booking['room_number']} Free",
+            );
+
+        // -----------------------------------------------------------------
+        // RECEPTION: EXTEND STAY
+        // -----------------------------------------------------------------
+        case 'reception_extend_stay':
+            $table_bookings = $wpdb->prefix . 'kc_hotel_bookings';
+            $room_num       = strtoupper(trim(sanitize_text_field($params['room_number'] ?? '')));
+            $guest_name     = trim(sanitize_text_field($params['guest_name'] ?? ''));
+            $extra_nights   = max(1, intval($params['extra_nights'] ?? 1));
+
+            $booking = null;
+            if ($room_num !== '') {
+                $booking = $wpdb->get_row($wpdb->prepare("SELECT * FROM $table_bookings WHERE UPPER(room_number) = %s AND booking_status IN ('checked_in','reserved') ORDER BY id DESC LIMIT 1", $room_num), ARRAY_A);
+            } elseif ($guest_name !== '') {
+                $booking = $wpdb->get_row($wpdb->prepare("SELECT * FROM $table_bookings WHERE guest_name LIKE %s AND booking_status IN ('checked_in','reserved') ORDER BY id DESC LIMIT 1", '%' . $wpdb->esc_like($guest_name) . '%'), ARRAY_A);
+            }
+
+            if (!$booking) {
+                return array('reply' => 'No active stay found there — try `"Extend room 401 by 2 nights"`.', 'refresh' => false, 'mood' => 'idle');
+            }
+
+            $new_nights  = intval($booking['nights']) + $extra_nights;
+            $base_out    = !empty($booking['check_out']) ? $booking['check_out'] : $today;
+            $new_out     = date('Y-m-d', strtotime("+{$extra_nights} day", strtotime($base_out)));
+            $rate        = floatval($booking['rate_per_night']);
+            $extra_cost  = $rate * $extra_nights;
+            $new_total   = floatval($booking['total_amount']) + $extra_cost;
+            $paid        = floatval($booking['amount_paid']);
+            $new_bal     = max(0.0, $new_total - $paid);
+            $pay_status  = ($new_bal <= 0) ? 'paid' : ($paid > 0 ? 'partial' : 'pending');
+
+            $wpdb->update($table_bookings, array(
+                'nights'         => $new_nights,
+                'check_out'      => $new_out,
+                'total_amount'   => $new_total,
+                'balance_due'    => $new_bal,
+                'payment_status' => $pay_status,
+                'updated_at'     => current_time('mysql'),
+            ), array('id' => $booking['id']));
+
+            return array(
+                'reply'   => "📅 Extended **Room {$booking['room_number']}** ({$booking['guest_name']}) by **+{$extra_nights} night(s)** → checkout **{$new_out}**.\nAdded ₦" . number_format($extra_cost) . " • New Bal: **₦" . number_format($new_bal) . "**",
+                'refresh' => true,
+                'mood'    => 'success',
+                'badge'   => "+{$extra_nights}n • Room {$booking['room_number']}",
+            );
+
+        // -----------------------------------------------------------------
+        // RECEPTION: SWAP / MOVE ROOM
+        // -----------------------------------------------------------------
+        case 'reception_swap_room':
+            $table_bookings = $wpdb->prefix . 'kc_hotel_bookings';
+            $table_rooms    = $wpdb->prefix . 'kc_hotel_rooms';
+            $from_room      = strtoupper(trim(sanitize_text_field($params['from_room'] ?? '')));
+            $to_room        = strtoupper(trim(sanitize_text_field($params['to_room'] ?? '')));
+
+            if ($from_room === '' || $to_room === '' || $from_room === $to_room) {
+                return array('reply' => 'Give me both rooms — e.g. `"Move room 401 to room 405"`.', 'refresh' => false, 'mood' => 'idle');
+            }
+
+            $booking = $wpdb->get_row($wpdb->prepare("SELECT * FROM $table_bookings WHERE UPPER(room_number) = %s AND booking_status IN ('checked_in','reserved') ORDER BY id DESC LIMIT 1", $from_room), ARRAY_A);
+            if (!$booking) {
+                return array('reply' => "No active guest in **Room {$from_room}** to move.", 'refresh' => false, 'mood' => 'idle');
+            }
+
+            $target = $wpdb->get_row($wpdb->prepare("SELECT * FROM $table_rooms WHERE UPPER(room_number) = %s LIMIT 1", $to_room), ARRAY_A);
+            if ($target && $target['status'] === 'occupied') {
+                return array('reply' => "⚠️ **Room {$to_room}** is already occupied! Pick a free room.", 'refresh' => false, 'mood' => 'idle');
+            }
+
+            $new_type   = $target ? $target['room_type'] : $booking['room_type'];
+            $new_branch = $target ? $target['branch'] : $booking['branch'];
+            $new_status = ($booking['booking_status'] === 'checked_in') ? 'occupied' : 'reserved';
+
+            $wpdb->update($table_bookings, array(
+                'room_number' => $target ? $target['room_number'] : $to_room,
+                'room_type'   => $new_type,
+                'branch'      => $new_branch,
+                'updated_at'  => current_time('mysql'),
+            ), array('id' => $booking['id']));
+
+            $wpdb->update($table_rooms, array('status' => 'available'), array('room_number' => $booking['room_number']));
+            if ($target) {
+                $wpdb->update($table_rooms, array('status' => $new_status), array('id' => $target['id']));
+            }
+
+            return array(
+                'reply'   => "🔀 Moved **{$booking['guest_name']}** from **Room {$booking['room_number']}** → **Room {$to_room}**! Old room is now free.",
+                'refresh' => true,
+                'mood'    => 'success',
+                'badge'   => "{$booking['room_number']} → {$to_room}",
             );
 
         // -----------------------------------------------------------------
@@ -2612,6 +2762,28 @@ function kc_render_staff_assistant($department = 'reception') {
             if (micBtn.classList.contains('kc-recording')) recognition.stop();
             else { try { recognition.start(); } catch (e) {} }
           });
+        }
+
+        // WATCH NORMAL DASHBOARD POS / STOCK SALES -> INSTANT STORE RESTOCK RADAR!
+        if (!window.__kcAiFetchHooked && typeof window.fetch === 'function') {
+          window.__kcAiFetchHooked = true;
+          const origFetch = window.fetch.bind(window);
+          window.fetch = function(resource, init) {
+            const p = origFetch(resource, init);
+            try {
+              const body = init && init.body;
+              let act = '';
+              if (body instanceof FormData) act = String(body.get('action') || '');
+              else if (typeof body === 'string') {
+                const m = body.match(/action=([^&]+)/);
+                if (m) act = decodeURIComponent(m[1]);
+              }
+              if (/^kc_(bar_create_order|bar_update_stock|kitchen_create_order|kitchen_adjust_raw_stock|store_record_movement|store_save_item)$/.test(act)) {
+                p.then(() => setTimeout(runProactiveScan, 650)).catch(() => {});
+              }
+            } catch (e) {}
+            return p;
+          };
         }
 
         saveKeyBtn.addEventListener('click', async () => {
