@@ -620,7 +620,8 @@ function kc_hotel_ajax_admin_update_booking() {
     // Extract and sanitize fields
     $guest_name       = sanitize_text_field($_POST['guest_name'] ?? $existing['guest_name']);
     $guest_phone      = sanitize_text_field($_POST['guest_phone'] ?? $existing['guest_phone']);
-    $guest_email      = sanitize_email($_POST['guest_email'] ?? $existing['guest_email']);
+    $raw_guest_email  = isset($_POST['guest_email']) ? trim(wp_unslash($_POST['guest_email'])) : ($existing['guest_email'] ?? '');
+    $guest_email      = !empty($raw_guest_email) ? sanitize_email($raw_guest_email) : '';
     $guest_id_number  = sanitize_text_field($_POST['guest_id_number'] ?? $existing['guest_id_number']);
     $guest_address    = sanitize_textarea_field($_POST['guest_address'] ?? $existing['guest_address']);
     $room_number      = sanitize_text_field($_POST['room_number'] ?? $existing['room_number']);
@@ -796,7 +797,8 @@ function kc_hotel_ajax_save_bank_settings() {
     $bank_name = sanitize_text_field($_POST['bank_name'] ?? '');
     $account_name = sanitize_text_field($_POST['account_name'] ?? '');
     $account_number = sanitize_text_field($_POST['account_number'] ?? '');
-    $notification_email = sanitize_email($_POST['notification_email'] ?? '');
+    $notification_email_raw = isset($_POST['notification_email']) ? trim(wp_unslash($_POST['notification_email'])) : null;
+    $notification_email = ($notification_email_raw !== null && $notification_email_raw !== '') ? sanitize_email($notification_email_raw) : '';
     $manager_phone = sanitize_text_field($_POST['manager_phone'] ?? '');
     $webhook_url = esc_url_raw($_POST['webhook_url'] ?? '');
     $callmebot_apikey = sanitize_text_field($_POST['callmebot_apikey'] ?? '');
@@ -804,7 +806,7 @@ function kc_hotel_ajax_save_bank_settings() {
     if ($bank_name) update_option('kc_hotel_bank_name', $bank_name);
     if ($account_name) update_option('kc_hotel_bank_account_name', $account_name);
     if ($account_number) update_option('kc_hotel_bank_account_number', $account_number);
-    if ($notification_email) update_option('kc_hotel_notification_email', $notification_email);
+    if ($notification_email_raw !== null) update_option('kc_hotel_notification_email', $notification_email);
     if ($manager_phone) update_option('kc_hotel_manager_phone', $manager_phone);
     if (isset($_POST['webhook_url'])) update_option('kc_notification_webhook_url', $webhook_url);
     if (isset($_POST['callmebot_apikey'])) update_option('kc_callmebot_apikey', $callmebot_apikey);
@@ -832,7 +834,8 @@ function kc_hotel_ajax_create_booking() {
     }
 
     $guest_phone = sanitize_text_field($_POST['guest_phone'] ?? '');
-    $guest_email = sanitize_email($_POST['guest_email'] ?? '');
+    $raw_guest_email = isset($_POST['guest_email']) ? trim(wp_unslash($_POST['guest_email'])) : '';
+    $guest_email = !empty($raw_guest_email) ? sanitize_email($raw_guest_email) : '';
     $guest_id_number = sanitize_text_field($_POST['guest_id_number'] ?? '');
     $guest_address = sanitize_textarea_field($_POST['guest_address'] ?? '');
     $custom_room = strtoupper(trim(sanitize_text_field($_POST['custom_room_number'] ?? '')));
@@ -1298,7 +1301,8 @@ function kc_hotel_ajax_guest_submit_transfer() {
 
     $guest_name = sanitize_text_field($_POST['guest_name'] ?? '');
     $guest_phone = sanitize_text_field($_POST['guest_phone'] ?? '');
-    $guest_email = sanitize_email($_POST['guest_email'] ?? '');
+    $raw_guest_email = isset($_POST['guest_email']) ? trim(wp_unslash($_POST['guest_email'])) : '';
+    $guest_email = !empty($raw_guest_email) ? sanitize_email($raw_guest_email) : '';
     $room_number = sanitize_text_field($_POST['room_number'] ?? '');
     $room_name = sanitize_text_field($_POST['room_name'] ?? '');
     $check_in = sanitize_text_field($_POST['check_in'] ?? ($_POST['checkin_date'] ?? ''));

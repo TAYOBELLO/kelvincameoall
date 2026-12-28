@@ -2448,9 +2448,9 @@ $reserve_url = home_url('/hospitality/');
             <input type="text" name="account_number" id="settingAccountNumber" class="form-control" value="1311320179" required>
           </div>
           <div class="form-group">
-            <label>Notification Email for Transfer Alerts *</label>
-            <input type="email" name="notification_email" id="settingNotificationEmail" class="form-control" value="kelvincameo73@gmail.com" required>
-            <small style="color: var(--kc-slate-500); font-size: 11px;">An alert is dispatched to this email every time a guest taps 'I Have Paid'.</small>
+            <label>Notification Email for Transfer Alerts (Optional)</label>
+            <input type="text" inputmode="email" name="notification_email" id="settingNotificationEmail" class="form-control" value="kelvincameo73@gmail.com" placeholder="Optional — leave blank if not used">
+            <small style="color: var(--kc-slate-500); font-size: 11px;">If provided, an alert is dispatched to this email every time a guest taps 'I Have Paid'.</small>
           </div>
           <div class="form-group">
             <label>Manager WhatsApp Alert Number *</label>
@@ -2486,7 +2486,7 @@ $reserve_url = home_url('/hospitality/');
         </h2>
         <button class="modal-close-btn" onclick="KCHotelApp.closeModals()">&times;</button>
       </div>
-      <form id="newBookingForm" onsubmit="KCHotelApp.handleCreateBooking(event)">
+      <form id="newBookingForm" novalidate onsubmit="KCHotelApp.handleCreateBooking(event)">
         <div class="modal-body">
 
           <!-- 1. GUEST DETAILS -->
@@ -2501,8 +2501,8 @@ $reserve_url = home_url('/hospitality/');
               <input type="tel" name="guest_phone" class="form-control" placeholder="e.g. 0803 000 0000 (optional)">
             </div>
             <div class="form-group">
-              <label>Email Address</label>
-              <input type="email" name="guest_email" class="form-control" placeholder="guest@example.com (optional)">
+              <label>Email Address (Optional)</label>
+              <input type="text" inputmode="email" name="guest_email" class="form-control" placeholder="Optional — leave blank if unavailable">
             </div>
           </div>
 
@@ -2695,8 +2695,8 @@ $reserve_url = home_url('/hospitality/');
               <input type="tel" name="guest_phone" id="adminEditGuestPhone" class="form-control">
             </div>
             <div class="form-group">
-              <label>Email Address</label>
-              <input type="email" name="guest_email" id="adminEditGuestEmail" class="form-control">
+              <label>Email Address (Optional)</label>
+              <input type="text" inputmode="email" name="guest_email" id="adminEditGuestEmail" class="form-control" placeholder="Optional — leave blank if unavailable">
             </div>
           </div>
 
@@ -5533,6 +5533,8 @@ $reserve_url = home_url('/hospitality/');
         e.preventDefault();
         const form = document.getElementById('newBookingForm');
         const fd = new FormData(form);
+        const rawEmail = String(fd.get('guest_email') || '').trim();
+        fd.set('guest_email', /^(n\/a|na|none|nil|-+)$/i.test(rawEmail) ? '' : rawEmail);
         fd.append('action', 'kc_hotel_create_booking');
         fd.append('receptionist_name', this.currentStaff || 'Front Desk Staff');
         if (this.currentPinToken) {
@@ -5784,6 +5786,8 @@ $reserve_url = home_url('/hospitality/');
         e.preventDefault();
         const form = document.getElementById('adminEditBookingForm');
         const fd = new FormData(form);
+        const rawEmail = String(fd.get('guest_email') || '').trim();
+        fd.set('guest_email', /^(n\/a|na|none|nil|-+)$/i.test(rawEmail) ? '' : rawEmail);
         fd.append('action', 'kc_hotel_admin_update_booking');
         fd.append('admin_pin', '1122');
         if (this.currentPinToken) fd.append('token', this.currentPinToken);
@@ -5857,7 +5861,11 @@ $reserve_url = home_url('/hospitality/');
         document.getElementById('folioPrintDate').innerText = b.created_at;
         document.getElementById('folioPrintGuestName').innerText = b.guest_name;
         document.getElementById('folioPrintGuestPhone').innerText = 'Phone: ' + (b.guest_phone || 'N/A');
-        document.getElementById('folioPrintGuestEmail').innerText = b.guest_email ? 'Email: ' + b.guest_email : '';
+        const emailEl = document.getElementById('folioPrintGuestEmail');
+        if (emailEl) {
+          emailEl.innerText = b.guest_email ? 'Email: ' + b.guest_email : '';
+          emailEl.style.display = b.guest_email ? 'block' : 'none';
+        }
         const addrEl = document.getElementById('folioPrintGuestAddress');
         if (addrEl) {
           addrEl.innerText = b.guest_address ? 'Address: ' + b.guest_address : '';
