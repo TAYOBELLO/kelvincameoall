@@ -1794,5 +1794,6 @@ $theme_uri = get_template_directory_uri();
       loadRawStocks(true);
     }
   </script>
+  <?php if (function_exists('kc_render_staff_assistant')) kc_render_staff_assistant('kitchen'); ?>
 </body>
 </html>

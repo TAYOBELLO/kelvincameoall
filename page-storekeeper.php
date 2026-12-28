@@ -1257,5 +1257,6 @@ $cur_mon  = current_time('Y-m');
 
     document.addEventListener('DOMContentLoaded', () => KCStore.init());
   </script>
+  <?php if (function_exists('kc_render_staff_assistant')) kc_render_staff_assistant('storekeeper'); ?>
 </body>
 </html>

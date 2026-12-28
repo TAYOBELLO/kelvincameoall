@@ -3941,5 +3941,6 @@ $site_home = home_url('/');
       return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' })[m]);
     }
   </script>
+  <?php if (function_exists('kc_render_staff_assistant')) kc_render_staff_assistant('bar'); ?>
 </body>
 </html>

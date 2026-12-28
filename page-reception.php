@@ -6711,5 +6711,6 @@ $reserve_url = home_url('/hospitality/');
       KCHotelApp.init();
     });
   </script>
+  <?php if (function_exists('kc_render_staff_assistant')) kc_render_staff_assistant('reception'); ?>
 </body>
 </html>

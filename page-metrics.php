@@ -1683,6 +1683,8 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
         });
       }
 
+      window.kcMetricsRefresh = loadMetrics;
+
       if (IS_WP_ADMIN) {
         loadMetrics();
       } else {
@@ -1711,5 +1713,6 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
       }
     })();
   </script>
+  <?php if (function_exists('kc_render_staff_assistant')) kc_render_staff_assistant('metrics'); ?>
 </body>
 </html>

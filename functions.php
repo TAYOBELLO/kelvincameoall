@@ -1457,6 +1457,13 @@ if ( file_exists( get_stylesheet_directory() . '/inc/storekeeper-management.php'
 }
 
 /**
+ * Kelvin Cameo Staff AI Assistant ("Cameo AI" Animated Sticker & Action Engine)
+ */
+if ( file_exists( get_stylesheet_directory() . '/inc/staff-assistant.php' ) ) {
+    require_once get_stylesheet_directory() . '/inc/staff-assistant.php';
+}
+
+/**
  * Kelvin Cameo High-Ranking SEO Posts Seeder Engine
  */
 if ( file_exists( get_stylesheet_directory() . '/inc/seo-posts-seeder.php' ) ) {
