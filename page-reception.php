@@ -1421,8 +1421,9 @@ $reserve_url = home_url('/hospitality/');
       color: #64748b;
     }
 
-    /* FLOATING QUICK THEME TOGGLE (BOTTOM-RIGHT) */
+    /* FLOATING QUICK THEME TOGGLE (BOTTOM-RIGHT) - HIDDEN SO CAMEO AI STICKER HAS CLEAN SPACE */
     .floating-theme-switch-pill {
+      display: none !important;
       position: fixed;
       bottom: 24px;
       right: 24px;
