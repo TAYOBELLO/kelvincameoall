@@ -275,6 +275,14 @@ function kc_staff_ai_get_store_recommendations($scope = 'all', $only_finished = 
             foreach ($kit_low as $k) {
                 $st = kc_staff_ai_find_store_match($k['name'], $store_items);
                 if ($st) {
+                    // For plated Kitchen menu items, require strong item-level token coverage
+                    // so packaged items (e.g. "Bottle water") match while multi-ingredient dishes
+                    // (e.g. "Jollof rice and chicken") don't falsely match single raw ingredients.
+                    $k_toks = kc_staff_ai_item_tokens($k['name']);
+                    $s_toks = kc_staff_ai_item_tokens($st['item_name'] ?? '');
+                    if (!empty($k_toks) && (count(array_intersect($k_toks, $s_toks)) / count($k_toks)) < 0.65) {
+                        continue;
+                    }
                     // Avoid duplicate recommendation for the same Store item if already flagged via raw stock
                     $dup = false;
                     foreach ($recs as $ex) {
@@ -1076,7 +1084,7 @@ function kc_staff_ai_parse_local($department, $message, $is_admin) {
     }
 
     // Store Restock Recommendations ("What can I pull from store?", "Store recommendations", "Water don finish")
-    if (preg_match('/\b(recommend|recommendation|in store|from store|store has|available in store|finished.*store|restock.*store|what.*store)\b/i', $t)) {
+    if (preg_match('/\b(recommends?|recommendations?|in store|from store|store has|available in store|finished.*store|restock.*store|what.*store)\b/i', $t)) {
         $scope = ($department === 'bar' || $department === 'kitchen') ? $department : 'all';
         if (preg_match('/\bbar\b/i', $t) && !preg_match('/\bkitchen\b/i', $t)) $scope = 'bar';
         elseif (preg_match('/\bkitchen\b/i', $t) && !preg_match('/\bbar\b/i', $t)) $scope = 'kitchen';
@@ -1242,7 +1250,7 @@ function kc_staff_ai_parse_local($department, $message, $is_admin) {
         if (preg_match('/\b(unpaid|owing|owes|balance|debt|pending payment)\b/i', $t)) {
             return array('action' => 'reception_query', 'params' => array('query_type' => 'unpaid_balances'));
         }
-        if (preg_match('/\b(pending transfer|transfer alert|i have paid|unverified)\b/i', $t)) {
+        if (preg_match('/\b(pending transfers?|transfer alerts?|i have paid|unverified)\b/i', $t)) {
             return array('action' => 'reception_query', 'params' => array('query_type' => 'pending_transfers'));
         }
         if (preg_match('/\b(available|free|empty|vacant)\b.*\b(room|rooms)\b|\b(room|rooms)\b.*\b(available|free|vacant)\b/i', $t)) {
