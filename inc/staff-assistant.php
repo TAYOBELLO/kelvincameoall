@@ -348,6 +348,289 @@ function kc_staff_ai_ajax_proactive_scan() {
 }
 
 // =============================================================================
+// 3B. SMART UNDO LOG, ROOM FOLIO SYNC & WHATSAPP RECEIPT HELPERS
+// =============================================================================
+
+/**
+ * Save a short-lived undo snapshot (10-minute TTL) so staff can 1-tap reverse accidental AI mutations.
+ */
+function kc_staff_ai_record_undo($department, $type, $payload) {
+    if (!function_exists('set_transient')) {
+        return '';
+    }
+    $raw   = function_exists('wp_generate_password') ? wp_generate_password(12, false, false) : substr(md5(uniqid('', true)), 0, 12);
+    $token = strtolower(preg_replace('/[^a-zA-Z0-9]/', '', $raw));
+    set_transient('kc_ai_undo_' . $token, array(
+        'department' => sanitize_key($department),
+        'type'       => sanitize_key($type),
+        'payload'    => $payload,
+        'created_at' => time(),
+    ), 10 * MINUTE_IN_SECONDS);
+    return $token;
+}
+
+/**
+ * Build a 1-tap WhatsApp receipt URL (auto-formats Nigerian 080/081/070/090 numbers to 234...).
+ */
+function kc_staff_ai_whatsapp_receipt_url($phone, $message) {
+    $digits = preg_replace('/\D+/', '', (string) $phone);
+    if ($digits === '') {
+        return '';
+    }
+    if (strlen($digits) === 11 && $digits[0] === '0') {
+        $digits = '234' . substr($digits, 1);
+    } elseif (strlen($digits) === 10 && in_array($digits[0], array('7', '8', '9'), true)) {
+        $digits = '234' . $digits;
+    }
+    if (strlen($digits) < 10) {
+        return '';
+    }
+    return 'https://wa.me/' . $digits . '?text=' . rawurlencode($message);
+}
+
+/**
+ * Sync Bar/Kitchen room-charge orders straight to the guest's active hotel folio.
+ * Returns array with synced booking info + previous values (for Undo) or null if no active room booking.
+ */
+function kc_staff_ai_sync_room_folio($room_number, $amount, $dept_label, $receipt_no, $items_summary) {
+    global $wpdb;
+    $room_number = strtoupper(trim((string) $room_number));
+    $amount      = floatval($amount);
+    if ($room_number === '' || $amount <= 0) {
+        return null;
+    }
+    $t_bookings = $wpdb->prefix . 'kc_hotel_bookings';
+    if (!kc_staff_ai_table_exists($t_bookings)) {
+        return null;
+    }
+    $booking = $wpdb->get_row($wpdb->prepare(
+        "SELECT * FROM $t_bookings WHERE UPPER(room_number) = %s AND booking_status = 'checked_in' ORDER BY id DESC LIMIT 1",
+        $room_number
+    ), ARRAY_A);
+    if (!$booking) {
+        return null;
+    }
+
+    $prev = array(
+        'booking_id'     => intval($booking['id']),
+        'total_amount'   => floatval($booking['total_amount']),
+        'balance_due'    => floatval($booking['balance_due']),
+        'payment_status' => $booking['payment_status'],
+        'notes'          => (string) ($booking['notes'] ?? ''),
+    );
+
+    $new_total  = $prev['total_amount'] + $amount;
+    $paid       = floatval($booking['amount_paid']);
+    $new_bal    = max(0.0, $new_total - $paid);
+    $pay_status = ($new_bal <= 0) ? 'paid' : ($paid > 0 ? 'partial' : 'pending');
+    $line       = "[{$dept_label} {$receipt_no}] {$items_summary} (₦" . number_format($amount) . ")";
+    $new_notes  = trim($prev['notes'] !== '' ? ($prev['notes'] . "\n" . $line) : $line);
+
+    $wpdb->update($t_bookings, array(
+        'total_amount'   => $new_total,
+        'balance_due'    => $new_bal,
+        'payment_status' => $pay_status,
+        'notes'          => $new_notes,
+        'updated_at'     => current_time('mysql'),
+    ), array('id' => $booking['id']));
+
+    return array(
+        'booking_id'  => intval($booking['id']),
+        'room_number' => $booking['room_number'],
+        'guest_name'  => $booking['guest_name'],
+        'new_balance' => $new_bal,
+        'prev'        => $prev,
+    );
+}
+
+/**
+ * Execute an undo payload (callable directly for unit tests or via AJAX).
+ */
+function kc_staff_ai_apply_undo_record($rec) {
+    global $wpdb;
+    $type = sanitize_key($rec['type'] ?? '');
+    $p    = is_array($rec['payload'] ?? null) ? $rec['payload'] : array();
+
+    switch ($type) {
+        case 'reception_checkin':
+            $t_b = $wpdb->prefix . 'kc_hotel_bookings';
+            $t_r = $wpdb->prefix . 'kc_hotel_rooms';
+            if (!empty($p['booking_id'])) {
+                $wpdb->delete($t_b, array('id' => intval($p['booking_id'])));
+            }
+            if (!empty($p['room_number'])) {
+                $wpdb->update($t_r, array('status' => $p['prev_room_status'] ?? 'available'), array('room_number' => $p['room_number']));
+            }
+            return "↩️ Undid check-in for **Room {$p['room_number']}** ({$p['guest_name']}).";
+
+        case 'reception_checkout':
+            $t_b = $wpdb->prefix . 'kc_hotel_bookings';
+            $t_r = $wpdb->prefix . 'kc_hotel_rooms';
+            if (!empty($p['booking_id'])) {
+                $wpdb->update($t_b, array('booking_status' => $p['prev_booking_status'] ?? 'checked_in'), array('id' => intval($p['booking_id'])));
+            }
+            if (!empty($p['room_number'])) {
+                $wpdb->update($t_r, array('status' => $p['prev_room_status'] ?? 'occupied'), array('room_number' => $p['room_number']));
+            }
+            return "↩️ Restored **{$p['guest_name']}** in **Room {$p['room_number']}**.";
+
+        case 'reception_record_payment':
+        case 'reception_verify_transfer':
+            $t_b = $wpdb->prefix . 'kc_hotel_bookings';
+            $upd = array(
+                'amount_paid'    => floatval($p['amount_paid'] ?? 0),
+                'balance_due'    => floatval($p['balance_due'] ?? 0),
+                'payment_status' => $p['payment_status'] ?? 'pending',
+                'payment_method' => $p['payment_method'] ?? 'cash',
+            );
+            if ($type === 'reception_verify_transfer') {
+                $upd['transfer_verified'] = intval($p['transfer_verified'] ?? 0);
+            }
+            $wpdb->update($t_b, $upd, array('id' => intval($p['booking_id'])));
+            return "↩️ Reversed payment update on **Room {$p['room_number']}** (Bal back to ₦" . number_format($upd['balance_due']) . ").";
+
+        case 'reception_extend_stay':
+            $t_b = $wpdb->prefix . 'kc_hotel_bookings';
+            $wpdb->update($t_b, array(
+                'nights'         => intval($p['nights'] ?? 1),
+                'check_out'      => $p['check_out'] ?? current_time('Y-m-d'),
+                'total_amount'   => floatval($p['total_amount'] ?? 0),
+                'balance_due'    => floatval($p['balance_due'] ?? 0),
+                'payment_status' => $p['payment_status'] ?? 'pending',
+            ), array('id' => intval($p['booking_id'])));
+            return "↩️ Reverted stay extension on **Room {$p['room_number']}**.";
+
+        case 'reception_swap_room':
+            $t_b = $wpdb->prefix . 'kc_hotel_bookings';
+            $t_r = $wpdb->prefix . 'kc_hotel_rooms';
+            $wpdb->update($t_b, array(
+                'room_number' => $p['from_room'],
+                'room_type'   => $p['prev_room_type'] ?? '',
+                'branch'      => $p['prev_branch'] ?? 'Main Hotel',
+            ), array('id' => intval($p['booking_id'])));
+            $wpdb->update($t_r, array('status' => $p['from_prev_status'] ?? 'occupied'), array('room_number' => $p['from_room']));
+            $wpdb->update($t_r, array('status' => $p['to_prev_status'] ?? 'available'), array('room_number' => $p['to_room']));
+            return "↩️ Moved guest back to **Room {$p['from_room']}**.";
+
+        case 'reception_room_status':
+            $t_r = $wpdb->prefix . 'kc_hotel_rooms';
+            $wpdb->update($t_r, array('status' => $p['prev_status'] ?? 'available'), array('room_number' => $p['room_number']));
+            return "↩️ **Room {$p['room_number']}** back to **" . ucfirst($p['prev_status'] ?? 'available') . "**.";
+
+        case 'bar_create_order':
+        case 'kitchen_create_order':
+            $is_bar  = ($type === 'bar_create_order');
+            $t_ord   = $wpdb->prefix . ($is_bar ? 'kc_bar_orders' : 'kc_kitchen_orders');
+            $t_prod  = $wpdb->prefix . ($is_bar ? 'kc_bar_products' : 'kc_kitchen_products');
+            if (!empty($p['order_id'])) {
+                $wpdb->update($t_ord, array('status' => 'cancelled'), array('id' => intval($p['order_id'])));
+            }
+            foreach (($p['items'] ?? array()) as $it) {
+                $wpdb->query($wpdb->prepare(
+                    "UPDATE $t_prod SET current_stock = current_stock + %d, total_sold = GREATEST(0, total_sold - %d) WHERE id = %d",
+                    intval($it['qty']), intval($it['qty']), intval($it['id'])
+                ));
+            }
+            if (!empty($p['folio_prev']['booking_id'])) {
+                $fp = $p['folio_prev'];
+                $wpdb->update($wpdb->prefix . 'kc_hotel_bookings', array(
+                    'total_amount'   => floatval($fp['total_amount']),
+                    'balance_due'    => floatval($fp['balance_due']),
+                    'payment_status' => $fp['payment_status'],
+                    'notes'          => $fp['notes'],
+                ), array('id' => intval($fp['booking_id'])));
+            }
+            return "↩️ Cancelled **{$p['receipt_no']}** & restored stock" . (!empty($p['folio_prev']) ? ' + room folio!' : '!');
+
+        case 'bar_update_stock':
+            $t_prod = $wpdb->prefix . 'kc_bar_products';
+            $qty    = max(1, intval($p['qty'] ?? 1));
+            if (($p['mode'] ?? 'add') === 'breakage') {
+                $wpdb->query($wpdb->prepare(
+                    "UPDATE $t_prod SET current_stock = current_stock + %d, breakage = GREATEST(0, breakage - %d) WHERE id = %d",
+                    $qty, $qty, intval($p['product_id'])
+                ));
+            } else {
+                $wpdb->query($wpdb->prepare(
+                    "UPDATE $t_prod SET current_stock = GREATEST(0, current_stock - %d), new_stock = GREATEST(0, new_stock - %d) WHERE id = %d",
+                    $qty, $qty, intval($p['product_id'])
+                ));
+            }
+            return "↩️ Reversed stock change on **{$p['name']}**.";
+
+        case 'kitchen_adjust_raw_stock':
+            $t_raw = $wpdb->prefix . 'kc_kitchen_raw_stocks';
+            $wpdb->update($t_raw, array('current_qty' => floatval($p['prev_qty'] ?? 0)), array('id' => intval($p['item_id'])));
+            return "↩️ Restored **{$p['name']}** back to **{$p['prev_qty']} {$p['unit']}**.";
+
+        case 'store_pull_to_dept':
+            $t_store = $wpdb->prefix . 'kc_store_items';
+            $t_movs  = $wpdb->prefix . 'kc_store_movements';
+            $wpdb->update($t_store, array(
+                'current_qty' => floatval($p['prev_store_qty']),
+                'total_out'   => floatval($p['prev_store_out']),
+            ), array('id' => intval($p['store_id'])));
+            if (!empty($p['movement_id'])) {
+                $wpdb->delete($t_movs, array('id' => intval($p['movement_id'])));
+            }
+            if (!empty($p['bar_id']) && !empty($p['bar_added'])) {
+                $t_bar = $wpdb->prefix . 'kc_bar_products';
+                $wpdb->query($wpdb->prepare(
+                    "UPDATE $t_bar SET current_stock = GREATEST(0, current_stock - %d), new_stock = GREATEST(0, new_stock - %d) WHERE id = %d",
+                    intval($p['bar_added']), intval($p['bar_added']), intval($p['bar_id'])
+                ));
+            }
+            if (!empty($p['raw_id']) && isset($p['raw_prev_qty'])) {
+                $wpdb->update($wpdb->prefix . 'kc_kitchen_raw_stocks', array('current_qty' => floatval($p['raw_prev_qty'])), array('id' => intval($p['raw_id'])));
+            }
+            return "↩️ Reversed Store transfer of **{$p['store_name']}**!";
+
+        case 'store_record_movement':
+            $t_store = $wpdb->prefix . 'kc_store_items';
+            $t_movs  = $wpdb->prefix . 'kc_store_movements';
+            $wpdb->update($t_store, array(
+                'current_qty' => floatval($p['prev_qty']),
+                'total_in'    => floatval($p['prev_in']),
+                'total_out'   => floatval($p['prev_out']),
+            ), array('id' => intval($p['item_id'])));
+            if (!empty($p['movement_id'])) {
+                $wpdb->delete($t_movs, array('id' => intval($p['movement_id'])));
+            }
+            return "↩️ Reversed Store movement for **{$p['item_name']}**.";
+    }
+    return '';
+}
+
+add_action('wp_ajax_kc_staff_ai_undo', 'kc_staff_ai_ajax_undo');
+add_action('wp_ajax_nopriv_kc_staff_ai_undo', 'kc_staff_ai_ajax_undo');
+function kc_staff_ai_ajax_undo() {
+    $department = sanitize_key($_POST['department'] ?? 'reception');
+    $token      = sanitize_key($_POST['undo_token'] ?? '');
+    $auth       = kc_staff_ai_verify_auth($department);
+    if (!$auth['ok']) {
+        wp_send_json_error(array('message' => 'Unlock with your PIN first! 🔐'), 403);
+    }
+    if ($token === '') {
+        wp_send_json_error(array('message' => 'Missing undo token.'));
+    }
+    $rec = get_transient('kc_ai_undo_' . $token);
+    if (!is_array($rec)) {
+        wp_send_json_error(array('message' => '⏱️ Undo expired (10-min limit) or already reversed.'));
+    }
+    delete_transient('kc_ai_undo_' . $token);
+    $msg = kc_staff_ai_apply_undo_record($rec);
+    if ($msg === '') {
+        wp_send_json_error(array('message' => 'Nothing to undo.'));
+    }
+    wp_send_json_success(array(
+        'reply'   => $msg,
+        'refresh' => true,
+        'mood'    => 'success',
+        'badge'   => 'Undone ↩️',
+    ));
+}
+
+// =============================================================================
 // 4. ADMIN GEMINI API KEY CONFIGURATION (OPTIONAL LLM UPGRADE)
 // =============================================================================
 
@@ -376,6 +659,39 @@ function kc_staff_ai_ajax_save_key() {
 // 5. MAIN AJAX ENDPOINT: kc_staff_ai_command
 // =============================================================================
 
+/**
+ * Split compound multi-command instructions like:
+ *   "Check out room 401 and then mark room 401 cleaning"
+ *   "Check out room 401; mark room 401 cleaning"
+ *   "Sell 2 Heineken pos and restock 12 Star"
+ * Safely preserves single commands with multiple items like "Sell 2 Heineken and 1 Coke pos".
+ */
+function kc_staff_ai_split_compound_commands($message) {
+    $msg = trim((string) $message);
+    if ($msg === '') return array();
+
+    // First split on explicit delimiters: ";", " and then ", " then "
+    $raw_parts = preg_split('/\s*(?:;+|\band\s+then\b|\bthen\b)\s*/i', $msg);
+    $verb_re   = '/^(?:check[\s-]?in|check[\s-]?out|checkout|mark|set|change|update|extend|move|swap|switch|record|collect|verify|confirm|approve|sell|sold|order|restock|log|add|use|deduct|pull|transfer|issue|stock|give|send|show|find|lookup|boss|my\s+shift)\b/i';
+
+    $parts = array();
+    foreach ($raw_parts as $chunk) {
+        $chunk = trim($chunk);
+        if ($chunk === '') continue;
+        // Also split on " and <command-verb>" (never splits "2 Heineken and 1 Coke")
+        $sub = preg_split('/\s+and\s+(?=(?:check[\s-]?in|check[\s-]?out|checkout|mark|set|change|update|extend|move|swap|switch|record|collect|verify|confirm|approve|sell|sold|order|restock|log|add|use|deduct|pull|transfer|issue|stock|give|send|show|find|lookup)\b)/i', $chunk);
+        foreach ($sub as $s) {
+            $s = trim($s);
+            if ($s !== '') $parts[] = $s;
+        }
+    }
+
+    if (count($parts) > 4) {
+        $parts = array_slice($parts, 0, 4);
+    }
+    return !empty($parts) ? $parts : array($msg);
+}
+
 add_action('wp_ajax_kc_staff_ai_command', 'kc_staff_ai_ajax_command');
 add_action('wp_ajax_nopriv_kc_staff_ai_command', 'kc_staff_ai_ajax_command');
 function kc_staff_ai_ajax_command() {
@@ -393,24 +709,72 @@ function kc_staff_ai_ajax_command() {
     }
 
     $gemini_key = trim((string) get_option('kc_staff_ai_gemini_key', ''));
-    $plan       = null;
+    $commands   = kc_staff_ai_split_compound_commands($message);
     $engine     = 'local';
 
-    if (!empty($gemini_key)) {
-        $plan = kc_staff_ai_plan_with_gemini($gemini_key, $department, $message, $auth['is_admin']);
-        if (is_array($plan) && !empty($plan['action'])) {
-            $engine = 'gemini';
+    if (count($commands) === 1) {
+        $plan = null;
+        if (!empty($gemini_key)) {
+            $plan = kc_staff_ai_plan_with_gemini($gemini_key, $department, $commands[0], $auth['is_admin']);
+            if (is_array($plan) && !empty($plan['action'])) {
+                $engine = 'gemini';
+            }
         }
+        if (!$plan) {
+            $plan = kc_staff_ai_parse_local($department, $commands[0], $auth['is_admin']);
+        }
+        $result           = kc_staff_ai_execute_plan($plan, $department, $staff_name, $auth['is_admin']);
+        $result['engine'] = $engine;
+        wp_send_json_success($result);
+        return;
     }
 
-    if (!$plan) {
-        $plan = kc_staff_ai_parse_local($department, $message, $auth['is_admin']);
+    // Chained multi-command execution
+    $replies     = array();
+    $actions     = array();
+    $links       = array();
+    $undo_tokens = array();
+    $refreshed   = false;
+    $any_success = false;
+    $step_no     = 1;
+
+    foreach ($commands as $cmd) {
+        $plan = null;
+        if (!empty($gemini_key)) {
+            $plan = kc_staff_ai_plan_with_gemini($gemini_key, $department, $cmd, $auth['is_admin']);
+            if (is_array($plan) && !empty($plan['action'])) {
+                $engine = 'gemini';
+            }
+        }
+        if (!$plan) {
+            $plan = kc_staff_ai_parse_local($department, $cmd, $auth['is_admin']);
+        }
+        $res = kc_staff_ai_execute_plan($plan, $department, $staff_name, $auth['is_admin']);
+        $replies[] = "**{$step_no}.** " . ($res['reply'] ?? 'Done.');
+        if (!empty($res['refresh'])) $refreshed = true;
+        if (($res['mood'] ?? '') === 'success') $any_success = true;
+        if (!empty($res['actions']) && is_array($res['actions'])) {
+            $actions = array_merge($actions, $res['actions']);
+        }
+        if (!empty($res['links']) && is_array($res['links'])) {
+            $links = array_merge($links, $res['links']);
+        }
+        if (!empty($res['undo_token'])) {
+            $undo_tokens[] = $res['undo_token'];
+        }
+        $step_no++;
     }
 
-    $result           = kc_staff_ai_execute_plan($plan, $department, $staff_name, $auth['is_admin']);
-    $result['engine'] = $engine;
-
-    wp_send_json_success($result);
+    wp_send_json_success(array(
+        'reply'      => implode("\n", $replies),
+        'actions'    => array_slice($actions, 0, 5),
+        'links'      => array_slice($links, 0, 3),
+        'undo_token' => !empty($undo_tokens) ? end($undo_tokens) : '',
+        'refresh'    => $refreshed,
+        'mood'       => $any_success ? 'success' : 'idle',
+        'badge'      => count($commands) . ' Steps Done ⚡',
+        'engine'     => $engine,
+    ));
 }
 
 // =============================================================================
@@ -467,21 +831,26 @@ function kc_staff_ai_plan_with_gemini($api_key, $department, $message, $is_admin
         . "- reception_extend_stay: {room_number, guest_name, extra_nights}\n"
         . "- reception_swap_room: {from_room, to_room}\n"
         . "- reception_record_payment: {room_number, booking_ref, guest_name, amount, payment_method}\n"
+        . "- reception_verify_transfer: {room_number, booking_ref, guest_name}\n"
+        . "- reception_guest_lookup: {query}\n"
         . "- reception_room_status: {room_number, status (available|cleaning|maintenance|occupied|reserved)}\n"
         . "- reception_update_price: {room_number, room_type, rate, apply_to_all}\n"
         . "- reception_query: {query_type (available_rooms|occupied_rooms|unpaid_balances|pending_transfers|room_info|today_summary), room_number, guest_name}\n"
+        . "- shift_summary: {department (reception|bar|kitchen)}\n"
         . "- bar_create_order: {items: [{name, qty}], payment_method (pos|cash|transfer|room), room_number, customer_name}\n"
         . "- bar_update_stock: {item_name, qty, mode (add|breakage)}\n"
-        . "- bar_query: {query_type (today_sales|low_stock|stock_check), item_name}\n"
+        . "- bar_query: {query_type (today_sales|low_stock|stock_check|top_sellers), item_name}\n"
         . "- kitchen_create_order: {items: [{name, qty}], payment_method (pos|cash|transfer|room), room_number, customer_name}\n"
         . "- kitchen_adjust_raw_stock: {item_name, delta}\n"
-        . "- kitchen_query: {query_type (today_sales|low_raw_stock|menu_prices), item_name}\n"
+        . "- kitchen_query: {query_type (today_sales|low_raw_stock|menu_prices|top_sellers), item_name}\n"
         . "- store_pull_to_dept: {item_name, qty, target_dept (bar|kitchen)}\n"
+        . "- store_pull_all_ready: {scope (bar|kitchen|all)}\n"
         . "- store_recommendations: {scope (bar|kitchen|all)}\n"
         . "- store_record_movement: {item_name, movement_type (in|out), qty, department, person_name, notes}\n"
         . "- store_add_item: {item_name, category, unit, qty, reorder_level}\n"
         . "- store_query: {query_type (low_stock|summary|item_check), item_name}\n"
         . "- metrics_summary: {period (today|month|all)}\n"
+        . "- metrics_boss_briefing: {}\n"
         . "- help: {}\n"
         . "Department: {$department}. Admin: " . ($is_admin ? 'yes' : 'no') . ".";
 
@@ -628,13 +997,63 @@ function kc_staff_ai_match_catalog_items($text, $rows, $name_col = 'name') {
     return $matched;
 }
 
+/**
+ * Normalize natural Nigerian hospitality & Pidgin phrasing into standard command syntax
+ * while preserving names, room numbers, amounts, and phone numbers.
+ */
+function kc_staff_ai_normalize_pidgin($message) {
+    $m = trim((string) $message);
+    if ($m === '') return '';
+
+    // Strip leading polite Nigerian fillers ("abeg", "biko", "oga", "boss", "pls", "please")
+    $m = preg_replace('/^(?:abeg|biko|pls|please|oga|boss|my\s+guy|bro|chief|cameo)\b[\s,!]*/i', '', $m);
+    // Strip trailing urgency fillers ("sharp sharp", "sharply", "now now", "abeg", "pls")
+    $m = preg_replace('/[\s,!]*\b(?:sharp\s*sharp|sharply|now\s*now|abeg|biko|pls|please)\b[\s!.]*$/i', '', $m);
+
+    // Pidgin checkout: "room 401 don comot" / "401 don leave" / "room 401 don pack out" / "don go"
+    $m = preg_replace('/\b((?:room|rm)\s*#?[a-z0-9\-]+)\s+don\s+(?:comot|commot|leave|go|pack\s*out|check\s*out|vacate)\b/i', 'check out $1', $m);
+    $m = preg_replace('/\b([0-9]{3}|[AM]-[0-9]{2,3})\s+don\s+(?:comot|commot|leave|go|pack\s*out)\b/i', 'check out room $1', $m);
+
+    // Pidgin payment: "he don pay 45k" / "she don pay 50k pos" / "room 401 don pay 45k" / "don settle"
+    $m = preg_replace('/\b(?:he|she|guest|customer|dem|them|they)\s+don\s+(?:pay|drop|settle|send)\b/i', 'record payment', $m);
+    $m = preg_replace('/\b((?:room|rm)\s*#?[a-z0-9\-]+)\s+don\s+(?:pay|settle|clear)\b/i', 'record payment $1', $m);
+
+    // Pidgin stock depleted: "water don finish" / "rice don finish" / "oil don finish"
+    $m = preg_replace('/^(.+?)\s+don\s+(?:finish|done|end|empty)\b/i', '$1 finished available in store', $m);
+
+    // Pidgin issue/give: "give kitchen 2 oil" / "send kitchen 2 rice" / "carry 2 water from store go bar"
+    $m = preg_replace('/\bfrom\s+(?:the\s+)?store\s+go\s+(bar|kitchen)\b/i', 'from store to $1', $m);
+    $m = preg_replace('/\b(?:give|send|carry|bring)\s+(kitchen|bar|housekeeping|reception|maintenance)\s+(\d+(?:\.\d+)?)\s+(.+)$/i', 'issue $2 $3 to $1', $m);
+
+    // Pidgin sales / revenue: "how much we make today" / "how much we don sell" / "wetin we sell today" / "how market today"
+    $m = preg_replace('/\b(?:how\s+much\s+(?:we|i)\s+(?:don\s+)?(?:make|sell|collect|get)|wetin\s+we\s+(?:don\s+)?sell|how\s+market(?:\s+dey)?)\b/i', 'sales summary today', $m);
+
+    // Pidgin shift: "how my shift dey go" / "wetin dey my shift"
+    $m = preg_replace('/\b(?:how\s+my\s+shift\s+dey(?:\s+go)?|wetin\s+dey\s+my\s+shift)\b/i', 'my shift summary', $m);
+
+    // Pidgin room status: "room 403 need wash" / "clean room 403"
+    $m = preg_replace('/\b((?:room|rm)\s*#?[a-z0-9\-]+)\s+(?:dirty|need\s+cleaning|need\s+wash)\b/i', 'mark $1 cleaning', $m);
+
+    return trim($m);
+}
+
 function kc_staff_ai_parse_local($department, $message, $is_admin) {
     global $wpdb;
+    $message = kc_staff_ai_normalize_pidgin($message);
     $t = strtolower(trim($message));
 
     // Greetings / Help
     if (preg_match('/^(hi|hello|hey|yo|sup|good morning|good afternoon|good evening|help|what can you do|commands)\b/i', $t)) {
         return array('action' => 'help', 'params' => array());
+    }
+
+    // Batch Store Pull ("Pull all ready from store", "Restock all from store", "Pull all from store to bar")
+    if (preg_match('/\b(pull|restock|transfer|bring)\s+all(?:\s+ready)?(?:\s+items?)?(?:\s+from\s+store)?\b/i', $t)
+        && (preg_match('/\bstore\b/i', $t) || in_array($department, array('bar', 'kitchen', 'storekeeper', 'metrics'), true))) {
+        $scope = ($department === 'bar' || $department === 'kitchen') ? $department : 'all';
+        if (preg_match('/\bbar\b/i', $t) && !preg_match('/\bkitchen\b/i', $t)) $scope = 'bar';
+        elseif (preg_match('/\bkitchen\b/i', $t) && !preg_match('/\bbar\b/i', $t)) $scope = 'kitchen';
+        return array('action' => 'store_pull_all_ready', 'params' => array('scope' => $scope));
     }
 
     // Cross-department Store Pull ("Pull 2 Bottled Water from store to bar" / "Transfer 1 Rice from store to kitchen")
@@ -656,12 +1075,37 @@ function kc_staff_ai_parse_local($department, $message, $is_admin) {
         ));
     }
 
-    // Store Restock Recommendations ("What can I pull from store?", "Store recommendations", "Finished but in store")
+    // Store Restock Recommendations ("What can I pull from store?", "Store recommendations", "Water don finish")
     if (preg_match('/\b(recommend|recommendation|in store|from store|store has|available in store|finished.*store|restock.*store|what.*store)\b/i', $t)) {
         $scope = ($department === 'bar' || $department === 'kitchen') ? $department : 'all';
         if (preg_match('/\bbar\b/i', $t) && !preg_match('/\bkitchen\b/i', $t)) $scope = 'bar';
         elseif (preg_match('/\bkitchen\b/i', $t) && !preg_match('/\bbar\b/i', $t)) $scope = 'kitchen';
         return array('action' => 'store_recommendations', 'params' => array('scope' => $scope));
+    }
+
+    // Executive Boss Briefing & Anomaly Radar ("Boss briefing", "Any issues today?", "Anomalies", "Red flags")
+    if (preg_match('/\b(boss\s+briefing|briefing|any\s+issues|anomal|red\s+flag|check\s+issues|problems\s+today|audit\s+alerts)\b/i', $t)) {
+        return array('action' => 'metrics_boss_briefing', 'params' => array());
+    }
+
+    // Shift Summary / Handover ("My shift summary", "How is my shift looking?", "Shift handover")
+    if (preg_match('/\b(my\s+shift|shift\s+summary|shift\s+report|shift\s+handover|handover\s+summary|shift\s+looking|shift\s+totals?)\b/i', $t)) {
+        $sdept = $department;
+        if (preg_match('/\breception\b/i', $t)) $sdept = 'reception';
+        elseif (preg_match('/\bbar\b/i', $t)) $sdept = 'bar';
+        elseif (preg_match('/\bkitchen\b/i', $t)) $sdept = 'kitchen';
+        return array('action' => 'shift_summary', 'params' => array('department' => $sdept));
+    }
+
+    // Top Sellers / Best Selling Drinks or Food ("Top sellers today", "Best selling drinks", "Best selling food")
+    if (preg_match('/\b(top\s+sellers?|best\s+sell(?:er|ers|ing)|most\s+sold|hot\s+sellers?|fast\s+moving)\b/i', $t)) {
+        if (preg_match('/\b(kitchen|food|dish|meal|plate)\b/i', $t) || ($department === 'kitchen' && !preg_match('/\b(bar|drink|beer)\b/i', $t))) {
+            return array('action' => 'kitchen_query', 'params' => array('query_type' => 'top_sellers'));
+        }
+        if (preg_match('/\b(bar|drink|beer|bottle)\b/i', $t) || $department === 'bar') {
+            return array('action' => 'bar_query', 'params' => array('query_type' => 'top_sellers'));
+        }
+        return array('action' => 'top_sellers_all', 'params' => array());
     }
 
     // Executive / Cross-department summary
@@ -677,6 +1121,26 @@ function kc_staff_ai_parse_local($department, $message, $is_admin) {
 
     if ($is_reception_intent) {
         $room_num = kc_staff_ai_extract_room_number($message);
+
+        // Verify pending bank transfer ("Verify transfer room 401", "Confirm transfer KC-26-XXXXX")
+        if (preg_match('/\b(verify|confirm|approve)\b.*\b(transfer|bank|payment)\b/i', $t)) {
+            $ref = preg_match('/\b(KC-\d{2}-[A-Z0-9]+)\b/i', $message, $m) ? strtoupper($m[1]) : '';
+            return array('action' => 'reception_verify_transfer', 'params' => array(
+                'room_number' => $room_num,
+                'booking_ref' => $ref,
+                'guest_name'  => kc_staff_ai_extract_guest_name($message),
+            ));
+        }
+
+        // Repeat-guest lookup ("Find guest Emeka", "History for 08031234567", "Lookup guest Musa")
+        if (preg_match('/\b(find\s+guest|lookup\s+guest|look\s+up\s+guest|guest\s+history|history\s+for|search\s+guest|repeat\s+guest)\b/i', $t)) {
+            $phone = kc_staff_ai_extract_phone($message);
+            $q     = $phone;
+            if ($q === '' && preg_match('/\b(?:find\s+guest|lookup\s+guest|look\s+up\s+guest|guest\s+history(?:\s+for)?|history\s+for|search\s+guest|repeat\s+guest)\s*:?\s*(.+)$/i', $message, $m)) {
+                $q = trim($m[1], " ?!.");
+            }
+            return array('action' => 'reception_guest_lookup', 'params' => array('query' => $q));
+        }
 
         // Extend stay ("Extend room 401 by 2 nights", "Add 1 night to room 401")
         if (preg_match('/\b(extend|add\s+\d+\s*(?:more\s+)?night|extra\s+night|stay\s+longer|renew)\b/i', $t)) {
@@ -836,7 +1300,8 @@ function kc_staff_ai_parse_local($department, $message, $is_admin) {
     }
 
     // ---------------- KITCHEN COMMANDS ----------------
-    if ($department === 'kitchen' || preg_match('/\b(kitchen|food|dish|meal|raw stock|pantry|jollof|pepper soup|catfish|rice|chicken|chef)\b/i', $t)) {
+    if (($department === 'kitchen' || preg_match('/\b(kitchen|food|dish|meal|raw stock|pantry|jollof|pepper soup|catfish|rice|chicken|chef)\b/i', $t))
+        && !preg_match('/\b(issue|issued|stock in|stock out|dispatch|items to buy|buy list|reorder)\b/i', $t)) {
         if (preg_match('/\b(raw stock|pantry)\b/i', $t) && preg_match('/\b(add|restock|in|use|used|deduct|remove|out|minus)\b/i', $t)) {
             $qty  = preg_match('/\b(\d+(?:\.\d+)?)\b/', $t, $m) ? floatval($m[1]) : 1;
             $sign = preg_match('/\b(use|used|deduct|remove|out|minus|took)\b/i', $t) ? -1 : 1;
@@ -873,7 +1338,7 @@ function kc_staff_ai_parse_local($department, $message, $is_admin) {
     }
 
     // ---------------- STOREKEEPER COMMANDS ----------------
-    if ($department === 'storekeeper' || preg_match('/\b(store|storekeeper|inventory|stock in|stock out|issue|brought in|items to buy|reorder)\b/i', $t)) {
+    if ($department === 'storekeeper' || preg_match('/\b(store|storekeeper|inventory|stock in|stock out|issue|brought in|items to buy|buy list|reorder)\b/i', $t)) {
         if (preg_match('/\b(add new item|add item|create item|register item)\b/i', $t)) {
             $item_name = trim(preg_replace('/^.*?\b(?:add new item|add item|create item|register item)\s*:?\s*/i', '', $message));
             $item_name = trim(preg_replace('/\b(?:qty|quantity|unit|reorder|min)\b.*$/i', '', $item_name));
@@ -910,7 +1375,7 @@ function kc_staff_ai_parse_local($department, $message, $is_admin) {
                 'person_name'   => $person ?: ($dept_target . ' Staff'),
             ));
         }
-        if (preg_match('/\b(low stock|out of stock|finishing|ran out|to buy|restock list|shopping)\b/i', $t)) {
+        if (preg_match('/\b(low stock|out of stock|finishing|ran out|to buy|buy list|restock list|shopping)\b/i', $t)) {
             return array('action' => 'store_query', 'params' => array('query_type' => 'low_stock'));
         }
         if (preg_match('/\b(summary|overview|report|total|all items)\b/i', $t)) {
@@ -959,12 +1424,55 @@ function kc_staff_ai_execute_plan($plan, $department, $staff_name, $is_admin) {
                     'cmd'   => $r['pull_cmd'],
                 );
             }
+            if (count($recs) >= 2) {
+                array_unshift($actions, array(
+                    'label' => '🚀 Pull All Ready (' . min(count($recs), 10) . ')',
+                    'cmd'   => ($scope === 'bar' || $scope === 'kitchen') ? "Pull all ready from store to {$scope}" : 'Pull all ready from store',
+                ));
+            }
             return array(
                 'reply'   => "⚡ **Store still got you covered!** Pull these now:\n" . implode("\n", $lines),
                 'actions' => $actions,
                 'refresh' => false,
                 'mood'    => 'success',
                 'badge'   => count($recs) . ' Ready in Store',
+            );
+
+        // -----------------------------------------------------------------
+        // CROSS-DEPARTMENT: BATCH PULL ALL READY FROM STORE -> BAR/KITCHEN
+        // -----------------------------------------------------------------
+        case 'store_pull_all_ready':
+            $scope = sanitize_key($params['scope'] ?? (($department === 'bar' || $department === 'kitchen') ? $department : 'all'));
+            $recs  = kc_staff_ai_get_store_recommendations($scope, false);
+            if (empty($recs)) {
+                return array('reply' => '✨ Nothing waiting in Store to pull right now!', 'refresh' => false, 'mood' => 'success');
+            }
+            $pulled_lines = array();
+            $seen_store   = array();
+            foreach (array_slice($recs, 0, 10) as $r) {
+                $k = $r['store_id'] . ':' . $r['target_dept'];
+                if (isset($seen_store[$k])) continue;
+                $seen_store[$k] = true;
+                $sub = kc_staff_ai_execute_plan(array(
+                    'action' => 'store_pull_to_dept',
+                    'params' => array(
+                        'item_name'   => $r['store_name'],
+                        'qty'         => 1,
+                        'target_dept' => $r['target_dept'],
+                    ),
+                ), $department, $staff_name, $is_admin);
+                if (!empty($sub['refresh'])) {
+                    $pulled_lines[] = "• **{$r['store_name']}** → " . ucfirst($r['target_dept']);
+                }
+            }
+            if (empty($pulled_lines)) {
+                return array('reply' => 'Could not pull items — check Store quantities.', 'refresh' => false, 'mood' => 'idle');
+            }
+            return array(
+                'reply'   => "🚀 **Batch restocked " . count($pulled_lines) . " item(s) from Store!**\n" . implode("\n", $pulled_lines),
+                'refresh' => true,
+                'mood'    => 'success',
+                'badge'   => 'Batch Pulled (' . count($pulled_lines) . ')',
             );
 
         // -----------------------------------------------------------------
@@ -1014,9 +1522,17 @@ function kc_staff_ai_execute_plan($plan, $department, $staff_name, $is_admin) {
                 'notes'            => "Pulled from Store to {$dept_label} via Cameo AI",
                 'movement_date'    => $today,
             ));
+            $movement_id = intval($wpdb->insert_id ?? 0);
 
             // 2. Credit target department (Bar product OR Kitchen raw stock / dish)
             $credited_msg = '';
+            $undo_payload = array(
+                'store_id'       => intval($store_item['id']),
+                'store_name'     => $store_item['item_name'],
+                'prev_store_qty' => $avail,
+                'prev_store_out' => floatval($store_item['total_out']),
+                'movement_id'    => $movement_id,
+            );
             if ($target === 'bar') {
                 $t_bar = $wpdb->prefix . 'kc_bar_products';
                 if (kc_staff_ai_table_exists($t_bar)) {
@@ -1036,6 +1552,8 @@ function kc_staff_ai_execute_plan($plan, $department, $staff_name, $is_admin) {
                             "UPDATE $t_bar SET new_stock = new_stock + %d, current_stock = current_stock + %d WHERE id = %d",
                             $add_int, $add_int, $bar_best['id']
                         ));
+                        $undo_payload['bar_id']    = intval($bar_best['id']);
+                        $undo_payload['bar_added'] = $add_int;
                         $unit_note = ($mult > 1) ? " (+{$add_int} units @ {$mult}/{$store_item['unit']})" : " (+{$add_int})";
                         $credited_msg = " + Restocked **{$bar_best['name']}** at Bar{$unit_note}";
                     }
@@ -1053,22 +1571,27 @@ function kc_staff_ai_execute_plan($plan, $department, $staff_name, $is_admin) {
                         }
                     }
                     if ($raw_best) {
-                        $new_k = floatval($raw_best['current_qty']) + $pull;
+                        $prev_k = floatval($raw_best['current_qty']);
+                        $new_k  = $prev_k + $pull;
                         $wpdb->update($t_raw, array(
                             'current_qty'     => $new_k,
                             'last_updated_by' => $staff_name ?: 'Cameo AI',
                             'updated_at'      => current_time('mysql'),
                         ), array('id' => $raw_best['id']));
+                        $undo_payload['raw_id']       = intval($raw_best['id']);
+                        $undo_payload['raw_prev_qty'] = $prev_k;
                         $credited_msg = " + Restocked **{$raw_best['name']}** at Kitchen (now {$new_k} {$raw_best['unit']})";
                     }
                 }
             }
 
+            $undo_token = kc_staff_ai_record_undo($department, 'store_pull_to_dept', $undo_payload);
             return array(
-                'reply'   => "🚀 Pulled **{$pull} {$store_item['unit']} {$store_item['item_name']}** from Store → **{$dept_label}**!{$credited_msg}\nStore left: **{$new_st_qty} {$store_item['unit']}**.",
-                'refresh' => true,
-                'mood'    => 'success',
-                'badge'   => "Store → {$dept_label} ✓",
+                'reply'      => "🚀 Pulled **{$pull} {$store_item['unit']} {$store_item['item_name']}** from Store → **{$dept_label}**!{$credited_msg}\nStore left: **{$new_st_qty} {$store_item['unit']}**.",
+                'undo_token' => $undo_token,
+                'refresh'    => true,
+                'mood'       => 'success',
+                'badge'      => "Store → {$dept_label} ✓",
             );
 
         // -----------------------------------------------------------------
@@ -1147,14 +1670,34 @@ function kc_staff_ai_execute_plan($plan, $department, $staff_name, $is_admin) {
                 return array('reply' => 'DB hiccup — tap again to save!', 'refresh' => false, 'mood' => 'idle');
             }
 
+            $booking_id = intval($wpdb->insert_id ?? 0);
+            $prev_rstat = $wpdb->get_var($wpdb->prepare("SELECT status FROM $table_rooms WHERE room_number = %s LIMIT 1", $room_number)) ?: 'available';
             $wpdb->update($table_rooms, array('status' => ($booking_status === 'checked_in' ? 'occupied' : 'reserved')), array('room_number' => $room_number));
+
+            $undo_token = kc_staff_ai_record_undo($department, 'reception_checkin', array(
+                'booking_id'       => $booking_id,
+                'room_number'      => $room_number,
+                'guest_name'       => $guest_name,
+                'prev_room_status' => $prev_rstat,
+            ));
+
+            $links = array();
+            if ($guest_phone !== '') {
+                $wa_text = "Kelvin Cameo Resort Hotel Receipt\nRef: {$booking_ref}\nGuest: {$guest_name}\nRoom: {$room_number} ({$nights} night(s))\nCheck-in: {$check_in} | Check-out: {$check_out}\nTotal: NGN " . number_format($total_amount) . "\nPaid: NGN " . number_format($amount_paid) . " (" . strtoupper($payment_method) . ")\nBalance: NGN " . number_format($balance_due) . "\nThank you for staying with us!";
+                $wa_url  = kc_staff_ai_whatsapp_receipt_url($guest_phone, $wa_text);
+                if ($wa_url !== '') {
+                    $links[] = array('label' => '📲 WhatsApp Receipt', 'url' => $wa_url);
+                }
+            }
 
             $verb = ($booking_status === 'checked_in') ? 'Checked in' : 'Reserved';
             return array(
-                'reply'   => "Boom! 🛏️ {$verb} **{$guest_name}** → **Room {$room_number}** ({$nights}n) • `{$booking_ref}`\n₦" . number_format($amount_paid) . " paid (" . strtoupper($payment_method) . ") • Bal: **₦" . number_format($balance_due) . "**",
-                'refresh' => true,
-                'mood'    => 'success',
-                'badge'   => "Room {$room_number} • {$booking_ref}",
+                'reply'      => "Boom! 🛏️ {$verb} **{$guest_name}** → **Room {$room_number}** ({$nights}n) • `{$booking_ref}`\n₦" . number_format($amount_paid) . " paid (" . strtoupper($payment_method) . ") • Bal: **₦" . number_format($balance_due) . "**",
+                'undo_token' => $undo_token,
+                'links'      => $links,
+                'refresh'    => true,
+                'mood'       => 'success',
+                'badge'      => "Room {$room_number} • {$booking_ref}",
             );
 
         // -----------------------------------------------------------------
@@ -1177,15 +1720,25 @@ function kc_staff_ai_execute_plan($plan, $department, $staff_name, $is_admin) {
                 return array('reply' => 'No active guest found there. Try `"Check out room 401"`.', 'refresh' => false, 'mood' => 'idle');
             }
 
+            $prev_rstat = $wpdb->get_var($wpdb->prepare("SELECT status FROM $table_rooms WHERE room_number = %s LIMIT 1", $booking['room_number'])) ?: 'occupied';
             $wpdb->update($table_bookings, array('booking_status' => 'checked_out', 'updated_at' => current_time('mysql')), array('id' => $booking['id']));
             $wpdb->update($table_rooms, array('status' => 'available'), array('room_number' => $booking['room_number']));
 
+            $undo_token = kc_staff_ai_record_undo($department, 'reception_checkout', array(
+                'booking_id'          => intval($booking['id']),
+                'room_number'         => $booking['room_number'],
+                'guest_name'          => $booking['guest_name'],
+                'prev_booking_status' => $booking['booking_status'],
+                'prev_room_status'    => $prev_rstat,
+            ));
+
             $bal_note = floatval($booking['balance_due']) > 0 ? "\n⚠️ Heads up: still owes **₦" . number_format($booking['balance_due']) . "**!" : ' • Balance cleared 💚';
             return array(
-                'reply'   => "🚪 **Room {$booking['room_number']}** cleared! **{$booking['guest_name']}** checked out{$bal_note}",
-                'refresh' => true,
-                'mood'    => 'success',
-                'badge'   => "Room {$booking['room_number']} Free",
+                'reply'      => "🚪 **Room {$booking['room_number']}** cleared! **{$booking['guest_name']}** checked out{$bal_note}",
+                'undo_token' => $undo_token,
+                'refresh'    => true,
+                'mood'       => 'success',
+                'badge'      => "Room {$booking['room_number']} Free",
             );
 
         // -----------------------------------------------------------------
@@ -1227,11 +1780,22 @@ function kc_staff_ai_execute_plan($plan, $department, $staff_name, $is_admin) {
                 'updated_at'     => current_time('mysql'),
             ), array('id' => $booking['id']));
 
+            $undo_token = kc_staff_ai_record_undo($department, 'reception_extend_stay', array(
+                'booking_id'     => intval($booking['id']),
+                'room_number'    => $booking['room_number'],
+                'nights'         => intval($booking['nights']),
+                'check_out'      => $booking['check_out'],
+                'total_amount'   => floatval($booking['total_amount']),
+                'balance_due'    => floatval($booking['balance_due']),
+                'payment_status' => $booking['payment_status'],
+            ));
+
             return array(
-                'reply'   => "📅 Extended **Room {$booking['room_number']}** ({$booking['guest_name']}) by **+{$extra_nights} night(s)** → checkout **{$new_out}**.\nAdded ₦" . number_format($extra_cost) . " • New Bal: **₦" . number_format($new_bal) . "**",
-                'refresh' => true,
-                'mood'    => 'success',
-                'badge'   => "+{$extra_nights}n • Room {$booking['room_number']}",
+                'reply'      => "📅 Extended **Room {$booking['room_number']}** ({$booking['guest_name']}) by **+{$extra_nights} night(s)** → checkout **{$new_out}**.\nAdded ₦" . number_format($extra_cost) . " • New Bal: **₦" . number_format($new_bal) . "**",
+                'undo_token' => $undo_token,
+                'refresh'    => true,
+                'mood'       => 'success',
+                'badge'      => "+{$extra_nights}n • Room {$booking['room_number']}",
             );
 
         // -----------------------------------------------------------------
@@ -1257,6 +1821,8 @@ function kc_staff_ai_execute_plan($plan, $department, $staff_name, $is_admin) {
                 return array('reply' => "⚠️ **Room {$to_room}** is already occupied! Pick a free room.", 'refresh' => false, 'mood' => 'idle');
             }
 
+            $from_prev  = $wpdb->get_var($wpdb->prepare("SELECT status FROM $table_rooms WHERE room_number = %s LIMIT 1", $booking['room_number'])) ?: 'occupied';
+            $to_prev    = $target ? $target['status'] : 'available';
             $new_type   = $target ? $target['room_type'] : $booking['room_type'];
             $new_branch = $target ? $target['branch'] : $booking['branch'];
             $new_status = ($booking['booking_status'] === 'checked_in') ? 'occupied' : 'reserved';
@@ -1273,15 +1839,26 @@ function kc_staff_ai_execute_plan($plan, $department, $staff_name, $is_admin) {
                 $wpdb->update($table_rooms, array('status' => $new_status), array('id' => $target['id']));
             }
 
+            $undo_token = kc_staff_ai_record_undo($department, 'reception_swap_room', array(
+                'booking_id'       => intval($booking['id']),
+                'from_room'        => $booking['room_number'],
+                'to_room'          => $target ? $target['room_number'] : $to_room,
+                'prev_room_type'   => $booking['room_type'],
+                'prev_branch'      => $booking['branch'],
+                'from_prev_status' => $from_prev,
+                'to_prev_status'   => $to_prev,
+            ));
+
             return array(
-                'reply'   => "🔀 Moved **{$booking['guest_name']}** from **Room {$booking['room_number']}** → **Room {$to_room}**! Old room is now free.",
-                'refresh' => true,
-                'mood'    => 'success',
-                'badge'   => "{$booking['room_number']} → {$to_room}",
+                'reply'      => "🔀 Moved **{$booking['guest_name']}** from **Room {$booking['room_number']}** → **Room {$to_room}**! Old room is now free.",
+                'undo_token' => $undo_token,
+                'refresh'    => true,
+                'mood'       => 'success',
+                'badge'      => "{$booking['room_number']} → {$to_room}",
             );
 
         // -----------------------------------------------------------------
-        // RECEPTION: RECORD PAYMENT
+        // RECEPTION: RECORD PAYMENT (+ WHATSAPP RECEIPT & UNDO)
         // -----------------------------------------------------------------
         case 'reception_record_payment':
             $table_bookings = $wpdb->prefix . 'kc_hotel_bookings';
@@ -1317,11 +1894,117 @@ function kc_staff_ai_execute_plan($plan, $department, $staff_name, $is_admin) {
                 'payment_method' => $method, 'updated_at' => current_time('mysql'),
             ), array('id' => $booking['id']));
 
+            $undo_token = kc_staff_ai_record_undo($department, 'reception_record_payment', array(
+                'booking_id'     => intval($booking['id']),
+                'room_number'    => $booking['room_number'],
+                'amount_paid'    => floatval($booking['amount_paid']),
+                'balance_due'    => floatval($booking['balance_due']),
+                'payment_status' => $booking['payment_status'],
+                'payment_method' => $booking['payment_method'],
+            ));
+
+            $links = array();
+            if (!empty($booking['guest_phone'])) {
+                $wa_text = "Kelvin Cameo Resort Hotel Payment Receipt\nRef: {$booking['booking_ref']}\nGuest: {$booking['guest_name']} (Room {$booking['room_number']})\nReceived: NGN " . number_format($amount) . " (" . strtoupper($method) . ")\nTotal Paid: NGN " . number_format($new_paid) . "\nBalance Due: NGN " . number_format($new_bal) . "\nThank you!";
+                $wa_url  = kc_staff_ai_whatsapp_receipt_url($booking['guest_phone'], $wa_text);
+                if ($wa_url !== '') {
+                    $links[] = array('label' => '📲 WhatsApp Receipt', 'url' => $wa_url);
+                }
+            }
+
             return array(
-                'reply'   => "💸 Cash in! **₦" . number_format($amount) . "** (" . strtoupper($method) . ") logged for **Room {$booking['room_number']}** ({$booking['guest_name']}).\nBalance left: **₦" . number_format($new_bal) . "**",
-                'refresh' => true,
+                'reply'      => "💸 Cash in! **₦" . number_format($amount) . "** (" . strtoupper($method) . ") logged for **Room {$booking['room_number']}** ({$booking['guest_name']}).\nBalance left: **₦" . number_format($new_bal) . "**",
+                'undo_token' => $undo_token,
+                'links'      => $links,
+                'refresh'    => true,
+                'mood'       => 'success',
+                'badge'      => '+₦' . number_format($amount),
+            );
+
+        // -----------------------------------------------------------------
+        // RECEPTION: 1-TAP PENDING TRANSFER VERIFICATION
+        // -----------------------------------------------------------------
+        case 'reception_verify_transfer':
+            $table_bookings = $wpdb->prefix . 'kc_hotel_bookings';
+            $room_num       = strtoupper(trim(sanitize_text_field($params['room_number'] ?? '')));
+            $ref            = strtoupper(trim(sanitize_text_field($params['booking_ref'] ?? '')));
+            $guest_name     = trim(sanitize_text_field($params['guest_name'] ?? ''));
+
+            $booking = null;
+            if ($ref !== '') {
+                $booking = $wpdb->get_row($wpdb->prepare("SELECT * FROM $table_bookings WHERE UPPER(booking_ref) = %s LIMIT 1", $ref), ARRAY_A);
+            } elseif ($room_num !== '') {
+                $booking = $wpdb->get_row($wpdb->prepare("SELECT * FROM $table_bookings WHERE UPPER(room_number) = %s AND transfer_verified = 0 ORDER BY id DESC LIMIT 1", $room_num), ARRAY_A);
+            } elseif ($guest_name !== '') {
+                $booking = $wpdb->get_row($wpdb->prepare("SELECT * FROM $table_bookings WHERE guest_name LIKE %s AND transfer_verified = 0 ORDER BY id DESC LIMIT 1", '%' . $wpdb->esc_like($guest_name) . '%'), ARRAY_A);
+            } else {
+                $booking = $wpdb->get_row("SELECT * FROM $table_bookings WHERE transfer_claimed = 1 AND transfer_verified = 0 ORDER BY id DESC LIMIT 1", ARRAY_A);
+            }
+
+            if (!$booking) {
+                return array('reply' => 'No unverified transfer found for that room/ref! ✅', 'refresh' => false, 'mood' => 'idle');
+            }
+
+            $new_paid = max(floatval($booking['amount_paid']), floatval($booking['total_amount']));
+            $wpdb->update($table_bookings, array(
+                'transfer_verified' => 1,
+                'payment_status'    => 'paid',
+                'amount_paid'       => $new_paid,
+                'balance_due'       => 0.0,
+                'updated_at'        => current_time('mysql'),
+            ), array('id' => $booking['id']));
+
+            $undo_token = kc_staff_ai_record_undo($department, 'reception_verify_transfer', array(
+                'booking_id'        => intval($booking['id']),
+                'room_number'       => $booking['room_number'],
+                'transfer_verified' => intval($booking['transfer_verified']),
+                'payment_status'    => $booking['payment_status'],
+                'payment_method'    => $booking['payment_method'],
+                'amount_paid'       => floatval($booking['amount_paid']),
+                'balance_due'       => floatval($booking['balance_due']),
+            ));
+
+            return array(
+                'reply'      => "✅ Transfer verified! **Room {$booking['room_number']}** ({$booking['guest_name']}) marked **PAID** (₦" . number_format($new_paid) . ") • Bal ₦0.",
+                'undo_token' => $undo_token,
+                'refresh'    => true,
+                'mood'       => 'success',
+                'badge'      => 'Transfer Verified ✓',
+            );
+
+        // -----------------------------------------------------------------
+        // RECEPTION: REPEAT-GUEST LOOKUP
+        // -----------------------------------------------------------------
+        case 'reception_guest_lookup':
+            $table_bookings = $wpdb->prefix . 'kc_hotel_bookings';
+            $q              = trim(sanitize_text_field($params['query'] ?? ''));
+            if ($q === '') {
+                return array('reply' => 'Drop a name or phone — e.g. `"Find guest Emeka"` or `"History for 0803..."`.', 'refresh' => false, 'mood' => 'idle');
+            }
+            $like = '%' . $wpdb->esc_like($q) . '%';
+            $rows = $wpdb->get_results($wpdb->prepare(
+                "SELECT * FROM $table_bookings WHERE (guest_name LIKE %s OR guest_phone LIKE %s) AND booking_status != 'cancelled' ORDER BY id DESC LIMIT 20",
+                $like, $like
+            ), ARRAY_A);
+            if (empty($rows)) {
+                return array('reply' => "No guest history found for **{$q}** yet.", 'refresh' => false, 'mood' => 'idle');
+            }
+            $visits     = count($rows);
+            $total_paid = 0.0;
+            $total_bal  = 0.0;
+            foreach ($rows as $r) {
+                $total_paid += floatval($r['amount_paid']);
+                $total_bal  += floatval($r['balance_due']);
+            }
+            $latest = $rows[0];
+            $vip    = ($visits >= 3) ? ' 🌟 VIP Repeat' : '';
+            $bal_s  = ($total_bal > 0) ? (" • ⚠️ Owes **₦" . number_format($total_bal) . "**") : ' • Zero debt 💚';
+            $phone  = !empty($latest['guest_phone']) ? " ({$latest['guest_phone']})" : '';
+            return array(
+                'reply'   => "👤 **{$latest['guest_name']}**{$phone}{$vip}\n**{$visits} stay(s)** • Total paid: **₦" . number_format($total_paid) . "**{$bal_s}\nLast room: **{$latest['room_number']}** ({$latest['check_in']} • " . strtoupper($latest['booking_status']) . ")",
+                'refresh' => false,
                 'mood'    => 'success',
-                'badge'   => '+₦' . number_format($amount),
+                'badge'   => "{$visits} Visit(s)",
             );
 
         // -----------------------------------------------------------------
@@ -1335,12 +2018,18 @@ function kc_staff_ai_execute_plan($plan, $department, $staff_name, $is_admin) {
             if ($room_num === '') {
                 return array('reply' => 'Drop the room number — e.g. `"Mark room 403 cleaning"`.', 'refresh' => false, 'mood' => 'idle');
             }
+            $prev_status = $wpdb->get_var($wpdb->prepare("SELECT status FROM $table_rooms WHERE room_number = %s LIMIT 1", $room_num)) ?: 'available';
             $wpdb->update($table_rooms, array('status' => $status, 'updated_at' => current_time('mysql')), array('room_number' => $room_num));
+            $undo_token = kc_staff_ai_record_undo($department, 'reception_room_status', array(
+                'room_number' => $room_num,
+                'prev_status' => $prev_status,
+            ));
             return array(
-                'reply'   => "✨ **Room {$room_num}** → **" . ucfirst($status) . "**!",
-                'refresh' => true,
-                'mood'    => 'success',
-                'badge'   => "Room {$room_num} • " . ucfirst($status),
+                'reply'      => "✨ **Room {$room_num}** → **" . ucfirst($status) . "**!",
+                'undo_token' => $undo_token,
+                'refresh'    => true,
+                'mood'       => 'success',
+                'badge'      => "Room {$room_num} • " . ucfirst($status),
             );
 
         // -----------------------------------------------------------------
@@ -1405,8 +2094,14 @@ function kc_staff_ai_execute_plan($plan, $department, $staff_name, $is_admin) {
             if ($qtype === 'pending_transfers') {
                 $pt = $dash['pending_transfers'] ?? array();
                 if (empty($pt)) return array('reply' => '✅ No unverified transfers waiting.', 'refresh' => false, 'mood' => 'success');
-                $list = array_map(function ($t) { return "**{$t['guest_name']}** (Rm {$t['room_number']}) — ₦" . number_format($t['amount_paid']); }, array_slice($pt, 0, 6));
-                return array('reply' => "🔔 **" . count($pt) . " Pending Transfer(s):**\n• " . implode("\n• ", $list), 'refresh' => false, 'mood' => 'idle');
+                $list    = array();
+                $actions = array();
+                foreach (array_slice($pt, 0, 6) as $t) {
+                    $list[] = "**{$t['guest_name']}** (Rm {$t['room_number']}) — ₦" . number_format($t['amount_paid']);
+                    $cmd    = !empty($t['booking_ref']) ? ("Verify transfer " . $t['booking_ref']) : ("Verify transfer room " . $t['room_number']);
+                    $actions[] = array('label' => "✅ Verify Rm {$t['room_number']}", 'cmd' => $cmd);
+                }
+                return array('reply' => "🔔 **" . count($pt) . " Pending Transfer(s):**\n• " . implode("\n• ", $list), 'actions' => $actions, 'refresh' => false, 'mood' => 'idle');
             }
             if ($qtype === 'room_info') {
                 $rn = strtoupper(trim(sanitize_text_field($params['room_number'] ?? '')));
@@ -1426,6 +2121,87 @@ function kc_staff_ai_execute_plan($plan, $department, $staff_name, $is_admin) {
                 'reply'   => "📊 **Reception Today:** {$s['occupancy_rate']}% full ({$s['occupied']} in / {$s['available']} free)\n💸 Today: **₦" . number_format($s['today_revenue']) . "** • Balances: **₦" . number_format($s['total_balance_due']) . "**",
                 'refresh' => false,
                 'mood'    => 'success',
+            );
+
+        // -----------------------------------------------------------------
+        // SHIFT SUMMARY / HANDOVER (RECEPTION, BAR, KITCHEN)
+        // -----------------------------------------------------------------
+        case 'shift_summary':
+            $sdept = sanitize_key($params['department'] ?? $department);
+            if (!in_array($sdept, array('reception', 'bar', 'kitchen'), true)) {
+                $sdept = 'reception';
+            }
+            $since = $today . ' 00:00:00';
+            $shift_label = 'Today';
+
+            if ($sdept === 'reception') {
+                $t_sh = $wpdb->prefix . 'kc_hotel_shifts';
+                if (kc_staff_ai_table_exists($t_sh)) {
+                    $active = $wpdb->get_row("SELECT start_time, receptionist_name FROM $t_sh WHERE status = 'active' ORDER BY id DESC LIMIT 1", ARRAY_A);
+                    if ($active && !empty($active['start_time'])) {
+                        $since       = $active['start_time'];
+                        $shift_label = 'Active Shift (' . ($active['receptionist_name'] ?: 'Front Desk') . ')';
+                    }
+                }
+                $t_b = $wpdb->prefix . 'kc_hotel_bookings';
+                $rows = kc_staff_ai_table_exists($t_b) ? $wpdb->get_results($wpdb->prepare(
+                    "SELECT payment_method, COUNT(*) as cnt, COALESCE(SUM(amount_paid),0) as tot FROM $t_b WHERE created_at >= %s AND booking_status != 'cancelled' GROUP BY payment_method",
+                    $since
+                ), ARRAY_A) : array();
+                $pos = 0; $cash = 0; $trf = 0; $other = 0; $cnt = 0;
+                foreach ($rows as $r) {
+                    $m = strtolower($r['payment_method']);
+                    $v = floatval($r['tot']);
+                    $cnt += intval($r['cnt']);
+                    if ($m === 'pos') $pos += $v;
+                    elseif ($m === 'cash') $cash += $v;
+                    elseif ($m === 'transfer') $trf += $v;
+                    else $other += $v;
+                }
+                $grand = $pos + $cash + $trf + $other;
+                $extra = $other > 0 ? " • Other: ₦" . number_format($other) : '';
+                return array(
+                    'reply'   => "🧾 **Reception {$shift_label}:** **₦" . number_format($grand) . "** ({$cnt} bookings)\n💳 POS: **₦" . number_format($pos) . "** • 💵 Cash: **₦" . number_format($cash) . "** • 🏦 Transfer: **₦" . number_format($trf) . "**{$extra}",
+                    'refresh' => false,
+                    'mood'    => 'success',
+                    'badge'   => 'Shift Summary',
+                );
+            }
+
+            $is_bar = ($sdept === 'bar');
+            $t_sh   = $wpdb->prefix . ($is_bar ? 'kc_bar_shifts' : 'kc_kitchen_shifts');
+            $t_ord  = $wpdb->prefix . ($is_bar ? 'kc_bar_orders' : 'kc_kitchen_orders');
+            $labelD = $is_bar ? 'Bar' : 'Kitchen';
+            $iconD  = $is_bar ? '🍸' : '🍳';
+
+            if (kc_staff_ai_table_exists($t_sh)) {
+                $active = $wpdb->get_row("SELECT start_time, staff_name FROM $t_sh WHERE status = 'active' ORDER BY id DESC LIMIT 1", ARRAY_A);
+                if ($active && !empty($active['start_time'])) {
+                    $since       = $active['start_time'];
+                    $shift_label = 'Active Shift (' . ($active['staff_name'] ?: $labelD) . ')';
+                }
+            }
+            $rows = kc_staff_ai_table_exists($t_ord) ? $wpdb->get_results($wpdb->prepare(
+                "SELECT payment_method, COUNT(*) as cnt, COALESCE(SUM(total_amount),0) as tot FROM $t_ord WHERE created_at >= %s AND status = 'completed' GROUP BY payment_method",
+                $since
+            ), ARRAY_A) : array();
+            $pos = 0; $cash = 0; $trf = 0; $room = 0; $cnt = 0;
+            foreach ($rows as $r) {
+                $m = strtolower($r['payment_method']);
+                $v = floatval($r['tot']);
+                $cnt += intval($r['cnt']);
+                if ($m === 'pos') $pos += $v;
+                elseif ($m === 'cash') $cash += $v;
+                elseif ($m === 'transfer') $trf += $v;
+                else $room += $v;
+            }
+            $grand = $pos + $cash + $trf + $room;
+            $rm_s  = $room > 0 ? " • 🛏️ Room: **₦" . number_format($room) . "**" : '';
+            return array(
+                'reply'   => "{$iconD} **{$labelD} {$shift_label}:** **₦" . number_format($grand) . "** ({$cnt} orders)\n💳 POS: **₦" . number_format($pos) . "** • 💵 Cash: **₦" . number_format($cash) . "** • 🏦 Transfer: **₦" . number_format($trf) . "**{$rm_s}",
+                'refresh' => false,
+                'mood'    => 'success',
+                'badge'   => "{$labelD} Shift",
             );
 
         // -----------------------------------------------------------------
@@ -1474,6 +2250,7 @@ function kc_staff_ai_execute_plan($plan, $department, $staff_name, $is_admin) {
                 'customer_name' => $customer_name, 'table_number' => $room_number ? ('Room ' . $room_number) : 'Bar Counter',
                 'room_number' => $room_number, 'status' => 'completed', 'created_at' => current_time('mysql'),
             ));
+            $order_id = intval($wpdb->insert_id ?? 0);
 
             foreach ($order_items as $oi) {
                 $wpdb->query($wpdb->prepare(
@@ -1481,6 +2258,26 @@ function kc_staff_ai_execute_plan($plan, $department, $staff_name, $is_admin) {
                     $oi['qty'], $oi['qty'], $oi['id']
                 ));
             }
+
+            $parts = array_map(function ($oi) { return "{$oi['qty']}× {$oi['name']}"; }, $order_items);
+            $folio_note = '';
+            $folio_prev = null;
+            if ($pay_method === 'room' && $room_number !== '') {
+                $synced = kc_staff_ai_sync_room_folio($room_number, $total_amount, 'Bar', $receipt_no, implode(', ', $parts));
+                if ($synced) {
+                    $folio_prev = $synced['prev'];
+                    $folio_note = "\n🧾 Added to **Room {$synced['room_number']}** folio ({$synced['guest_name']} • Bal: **₦" . number_format($synced['new_balance']) . "**)";
+                } else {
+                    $folio_note = "\n⚠️ No checked-in guest in Room {$room_number} — folio not auto-linked.";
+                }
+            }
+
+            $undo_token = kc_staff_ai_record_undo($department, 'bar_create_order', array(
+                'order_id'   => $order_id,
+                'receipt_no' => $receipt_no,
+                'items'      => $order_items,
+                'folio_prev' => $folio_prev,
+            ));
 
             // Check if any sold item just finished/got low at Bar while Store STILL has it!
             $t_store     = $wpdb->prefix . 'kc_store_items';
@@ -1498,18 +2295,18 @@ function kc_staff_ai_execute_plan($plan, $department, $staff_name, $is_admin) {
                 }
             }
 
-            $parts = array_map(function ($oi) { return "{$oi['qty']}× {$oi['name']}"; }, $order_items);
-            $reply = "🍸 Sold! **" . implode(', ', $parts) . "** — **₦" . number_format($total_amount) . "** (" . strtoupper($pay_method) . ") `{$receipt_no}`";
+            $reply = "🍸 Sold! **" . implode(', ', $parts) . "** — **₦" . number_format($total_amount) . "** (" . strtoupper($pay_method) . ") `{$receipt_no}`{$folio_note}";
             if (!empty($rec_notes)) {
                 $reply .= "\n" . implode("\n", $rec_notes);
             }
 
             return array(
-                'reply'   => $reply,
-                'actions' => $actions,
-                'refresh' => true,
-                'mood'    => 'success',
-                'badge'   => '₦' . number_format($total_amount),
+                'reply'      => $reply,
+                'actions'    => $actions,
+                'undo_token' => $undo_token,
+                'refresh'    => true,
+                'mood'       => 'success',
+                'badge'      => '₦' . number_format($total_amount),
             );
 
         // -----------------------------------------------------------------
@@ -1546,14 +2343,20 @@ function kc_staff_ai_execute_plan($plan, $department, $staff_name, $is_admin) {
                         $actions[] = array('label' => "📦 Pull {$st['item_name']} → Bar", 'cmd' => "Pull 1 {$st['item_name']} from store to bar");
                     }
                 }
-                return array('reply' => $reply, 'actions' => $actions, 'refresh' => true, 'mood' => 'success', 'badge' => "-{$qty} Breakage");
+                $undo_token = kc_staff_ai_record_undo($department, 'bar_update_stock', array(
+                    'product_id' => intval($prod['id']), 'name' => $prod['name'], 'qty' => $qty, 'mode' => 'breakage',
+                ));
+                return array('reply' => $reply, 'actions' => $actions, 'undo_token' => $undo_token, 'refresh' => true, 'mood' => 'success', 'badge' => "-{$qty} Breakage");
             } else {
                 $wpdb->query($wpdb->prepare(
                     "UPDATE $table_products SET new_stock = new_stock + %d, current_stock = current_stock + %d WHERE id = %d",
                     $qty, $qty, $prod['id']
                 ));
-                $new_qty = intval($prod['current_stock']) + $qty;
-                return array('reply' => "📦 Restocked **+{$qty} {$prod['name']}** — now **{$new_qty}** at Bar!", 'refresh' => true, 'mood' => 'success', 'badge' => "+{$qty} {$prod['name']}");
+                $new_qty    = intval($prod['current_stock']) + $qty;
+                $undo_token = kc_staff_ai_record_undo($department, 'bar_update_stock', array(
+                    'product_id' => intval($prod['id']), 'name' => $prod['name'], 'qty' => $qty, 'mode' => 'add',
+                ));
+                return array('reply' => "📦 Restocked **+{$qty} {$prod['name']}** — now **{$new_qty}** at Bar!", 'undo_token' => $undo_token, 'refresh' => true, 'mood' => 'success', 'badge' => "+{$qty} {$prod['name']}");
             }
 
         // -----------------------------------------------------------------
@@ -1605,6 +2408,29 @@ function kc_staff_ai_execute_plan($plan, $department, $staff_name, $is_admin) {
                 }
             }
 
+            if ($qtype === 'top_sellers') {
+                $ords = $wpdb->get_results($wpdb->prepare("SELECT items_json FROM $table_orders WHERE DATE(created_at) = %s AND status = 'completed'", $today), ARRAY_A);
+                $tally = array();
+                foreach ($ords as $o) {
+                    $its = json_decode($o['items_json'], true);
+                    if (!is_array($its)) continue;
+                    foreach ($its as $it) {
+                        $nm = $it['name'] ?? 'Item';
+                        if (!isset($tally[$nm])) $tally[$nm] = array('qty' => 0, 'rev' => 0.0);
+                        $tally[$nm]['qty'] += intval($it['qty'] ?? 1);
+                        $tally[$nm]['rev'] += floatval($it['subtotal'] ?? (floatval($it['price'] ?? 0) * intval($it['qty'] ?? 1)));
+                    }
+                }
+                if (empty($tally)) return array('reply' => '🍸 No Bar sales logged yet today.', 'refresh' => false, 'mood' => 'idle');
+                uasort($tally, function ($a, $b) { return $b['qty'] <=> $a['qty']; });
+                $lines = array(); $i = 1;
+                foreach (array_slice($tally, 0, 5, true) as $nm => $st) {
+                    $lines[] = "{$i}. **{$nm}** — {$st['qty']} sold (₦" . number_format($st['rev']) . ")";
+                    $i++;
+                }
+                return array('reply' => "🔥 **Bar Top Sellers Today:**\n" . implode("\n", $lines), 'refresh' => false, 'mood' => 'success', 'badge' => 'Top Drinks');
+            }
+
             $sum = $wpdb->get_row($wpdb->prepare("SELECT COUNT(*) as cnt, COALESCE(SUM(total_amount),0) as rev, COALESCE(SUM(total_items),0) as items FROM $table_orders WHERE DATE(created_at) = %s AND status = 'completed'", $today), ARRAY_A);
             return array('reply' => "🍸 **Bar Today:** **₦" . number_format(floatval($sum['rev'])) . "** (" . intval($sum['cnt']) . " orders • " . intval($sum['items']) . " drinks)", 'refresh' => false, 'mood' => 'success');
 
@@ -1654,6 +2480,7 @@ function kc_staff_ai_execute_plan($plan, $department, $staff_name, $is_admin) {
                 'customer_name' => $customer_name, 'table_number' => $room_number ? ('Room ' . $room_number) : 'Restaurant Table',
                 'room_number' => $room_number, 'status' => 'completed', 'created_at' => current_time('mysql'),
             ));
+            $order_id = intval($wpdb->insert_id ?? 0);
 
             foreach ($order_items as $oi) {
                 $wpdb->query($wpdb->prepare(
@@ -1662,8 +2489,27 @@ function kc_staff_ai_execute_plan($plan, $department, $staff_name, $is_admin) {
                 ));
             }
 
-            $parts   = array_map(function ($oi) { return "{$oi['qty']}× {$oi['name']}"; }, $order_items);
-            $reply   = "🔥 Order in! **" . implode(', ', $parts) . "** — **₦" . number_format($total_amount) . "** (" . strtoupper($pay_method) . ") `{$receipt_no}`";
+            $parts      = array_map(function ($oi) { return "{$oi['qty']}× {$oi['name']}"; }, $order_items);
+            $folio_note = '';
+            $folio_prev = null;
+            if ($pay_method === 'room' && $room_number !== '') {
+                $synced = kc_staff_ai_sync_room_folio($room_number, $total_amount, 'Kitchen', $receipt_no, implode(', ', $parts));
+                if ($synced) {
+                    $folio_prev = $synced['prev'];
+                    $folio_note = "\n🧾 Added to **Room {$synced['room_number']}** folio ({$synced['guest_name']} • Bal: **₦" . number_format($synced['new_balance']) . "**)";
+                } else {
+                    $folio_note = "\n⚠️ No checked-in guest in Room {$room_number} — folio not auto-linked.";
+                }
+            }
+
+            $undo_token = kc_staff_ai_record_undo($department, 'kitchen_create_order', array(
+                'order_id'   => $order_id,
+                'receipt_no' => $receipt_no,
+                'items'      => $order_items,
+                'folio_prev' => $folio_prev,
+            ));
+
+            $reply   = "🔥 Order in! **" . implode(', ', $parts) . "** — **₦" . number_format($total_amount) . "** (" . strtoupper($pay_method) . ") `{$receipt_no}`{$folio_note}";
             $actions = array();
             $t_store = $wpdb->prefix . 'kc_store_items';
             $st_all  = kc_staff_ai_table_exists($t_store) ? $wpdb->get_results("SELECT * FROM $t_store WHERE is_active = 1 AND current_qty > 0", ARRAY_A) : array();
@@ -1677,7 +2523,7 @@ function kc_staff_ai_execute_plan($plan, $department, $staff_name, $is_admin) {
                 }
             }
 
-            return array('reply' => $reply, 'actions' => $actions, 'refresh' => true, 'mood' => 'success', 'badge' => '₦' . number_format($total_amount));
+            return array('reply' => $reply, 'actions' => $actions, 'undo_token' => $undo_token, 'refresh' => true, 'mood' => 'success', 'badge' => '₦' . number_format($total_amount));
 
         // -----------------------------------------------------------------
         // KITCHEN: ADJUST RAW STOCK + AUTO STORE RECOMMENDATION!
@@ -1692,11 +2538,16 @@ function kc_staff_ai_execute_plan($plan, $department, $staff_name, $is_admin) {
                 return array('reply' => 'Try `"Add 5 Rice to raw stock"` or `"Use 2 Chicken from raw stock"`.', 'refresh' => false, 'mood' => 'idle');
             }
 
-            $item    = $matched[0]['row'];
-            $new_qty = max(0.0, floatval($item['current_qty']) + $delta);
+            $item     = $matched[0]['row'];
+            $prev_qty = floatval($item['current_qty']);
+            $new_qty  = max(0.0, $prev_qty + $delta);
             $wpdb->update($table_raw, array(
                 'current_qty' => $new_qty, 'last_updated_by' => $staff_name ?: 'Cameo AI', 'updated_at' => current_time('mysql'),
             ), array('id' => $item['id']));
+
+            $undo_token = kc_staff_ai_record_undo($department, 'kitchen_adjust_raw_stock', array(
+                'item_id' => intval($item['id']), 'name' => $item['name'], 'unit' => $item['unit'], 'prev_qty' => $prev_qty,
+            ));
 
             $sign_str = $delta > 0 ? ('+' . $delta) : (string) $delta;
             $reply    = "🍳 **{$item['name']}** ({$sign_str} {$item['unit']}) → now **{$new_qty} {$item['unit']}**.";
@@ -1713,7 +2564,7 @@ function kc_staff_ai_execute_plan($plan, $department, $staff_name, $is_admin) {
                 }
             }
 
-            return array('reply' => $reply, 'actions' => $actions, 'refresh' => true, 'mood' => 'success', 'badge' => "{$new_qty} {$item['unit']}");
+            return array('reply' => $reply, 'actions' => $actions, 'undo_token' => $undo_token, 'refresh' => true, 'mood' => 'success', 'badge' => "{$new_qty} {$item['unit']}");
 
         // -----------------------------------------------------------------
         // KITCHEN: QUERIES (WITH AUTOMATIC STORE RECOMMENDATIONS!)
@@ -1751,8 +2602,39 @@ function kc_staff_ai_execute_plan($plan, $department, $staff_name, $is_admin) {
                 return array('reply' => "🍽️ **Menu Prices:**\n" . implode("\n", $lines), 'refresh' => false, 'mood' => 'success');
             }
 
+            if ($qtype === 'top_sellers') {
+                $ords = $wpdb->get_results($wpdb->prepare("SELECT items_json FROM $table_orders WHERE DATE(created_at) = %s AND status = 'completed'", $today), ARRAY_A);
+                $tally = array();
+                foreach ($ords as $o) {
+                    $its = json_decode($o['items_json'], true);
+                    if (!is_array($its)) continue;
+                    foreach ($its as $it) {
+                        $nm = $it['name'] ?? 'Dish';
+                        if (!isset($tally[$nm])) $tally[$nm] = array('qty' => 0, 'rev' => 0.0);
+                        $tally[$nm]['qty'] += intval($it['qty'] ?? 1);
+                        $tally[$nm]['rev'] += floatval($it['subtotal'] ?? (floatval($it['price'] ?? 0) * intval($it['qty'] ?? 1)));
+                    }
+                }
+                if (empty($tally)) return array('reply' => '🍳 No Kitchen sales logged yet today.', 'refresh' => false, 'mood' => 'idle');
+                uasort($tally, function ($a, $b) { return $b['qty'] <=> $a['qty']; });
+                $lines = array(); $i = 1;
+                foreach (array_slice($tally, 0, 5, true) as $nm => $st) {
+                    $lines[] = "{$i}. **{$nm}** — {$st['qty']} plates (₦" . number_format($st['rev']) . ")";
+                    $i++;
+                }
+                return array('reply' => "🔥 **Kitchen Top Sellers Today:**\n" . implode("\n", $lines), 'refresh' => false, 'mood' => 'success', 'badge' => 'Top Dishes');
+            }
+
             $sum = $wpdb->get_row($wpdb->prepare("SELECT COUNT(*) as cnt, COALESCE(SUM(total_amount),0) as rev, COALESCE(SUM(total_items),0) as items FROM $table_orders WHERE DATE(created_at) = %s AND status = 'completed'", $today), ARRAY_A);
             return array('reply' => "🍳 **Kitchen Today:** **₦" . number_format(floatval($sum['rev'])) . "** (" . intval($sum['cnt']) . " orders • " . intval($sum['items']) . " plates)", 'refresh' => false, 'mood' => 'success');
+
+        // -----------------------------------------------------------------
+        // METRICS / COMBINED TOP SELLERS (BAR + KITCHEN)
+        // -----------------------------------------------------------------
+        case 'top_sellers_all':
+            $b = kc_staff_ai_execute_plan(array('action' => 'bar_query', 'params' => array('query_type' => 'top_sellers')), 'bar', $staff_name, $is_admin);
+            $k = kc_staff_ai_execute_plan(array('action' => 'kitchen_query', 'params' => array('query_type' => 'top_sellers')), 'kitchen', $staff_name, $is_admin);
+            return array('reply' => $b['reply'] . "\n\n" . $k['reply'], 'refresh' => false, 'mood' => 'success', 'badge' => 'Top Sellers');
 
         // -----------------------------------------------------------------
         // STOREKEEPER: STOCK IN / OUT MOVEMENT
@@ -1788,13 +2670,24 @@ function kc_staff_ai_execute_plan($plan, $department, $staff_name, $is_admin) {
                 'person_name' => $person, 'department' => $dept_target, 'storekeeper_name' => $staff_name ?: 'Storekeeper',
                 'notes' => sanitize_text_field($params['notes'] ?? 'Via Cameo AI'), 'movement_date' => $today,
             ));
+            $mov_id = intval($wpdb->insert_id ?? 0);
+
+            $undo_token = kc_staff_ai_record_undo($department, 'store_record_movement', array(
+                'item_id'     => intval($item['id']),
+                'item_name'   => $item['item_name'],
+                'prev_qty'    => $cur,
+                'prev_in'     => floatval($item['total_in']),
+                'prev_out'    => floatval($item['total_out']),
+                'movement_id' => $mov_id,
+            ));
 
             $verb = ($mtype === 'in') ? "📥 Stocked IN **+{$qty}**" : "📤 Issued **-{$qty}** → **{$dept_target}**";
             return array(
-                'reply'   => "{$verb} {$item['unit']} **{$item['item_name']}** • Left: **{$new} {$item['unit']}**",
-                'refresh' => true,
-                'mood'    => 'success',
-                'badge'   => ($mtype === 'in' ? '+' : '-') . "{$qty} {$item['item_name']}",
+                'reply'      => "{$verb} {$item['unit']} **{$item['item_name']}** • Left: **{$new} {$item['unit']}**",
+                'undo_token' => $undo_token,
+                'refresh'    => true,
+                'mood'       => 'success',
+                'badge'      => ($mtype === 'in' ? '+' : '-') . "{$qty} {$item['item_name']}",
             );
 
         case 'store_add_item':
@@ -1815,13 +2708,69 @@ function kc_staff_ai_execute_plan($plan, $department, $staff_name, $is_admin) {
             $qtype       = sanitize_key($params['query_type'] ?? 'summary');
 
             if ($qtype === 'low_stock') {
-                $low = $wpdb->get_results("SELECT item_name, current_qty, reorder_level, unit FROM $table_items WHERE is_active = 1 AND current_qty <= reorder_level ORDER BY current_qty ASC LIMIT 12", ARRAY_A);
-                if (empty($low)) return array('reply' => '✅ Store is stacked! Nothing to buy.', 'refresh' => false, 'mood' => 'success');
-                $lines = array_map(function ($r) {
+                // Unified Smart Buy List: separates "Pull from Store" vs "Buy Immediately" across Bar + Kitchen + Store!
+                $store_all = $wpdb->get_results("SELECT * FROM $table_items WHERE is_active = 1", ARRAY_A) ?: array();
+                $store_low = array_values(array_filter($store_all, function ($r) {
+                    return floatval($r['current_qty']) <= floatval($r['reorder_level']);
+                }));
+                $recs = kc_staff_ai_get_store_recommendations('all', false);
+
+                // Also find items finished (0) in Bar/Kitchen that are NOT available in Store -> Buy Immediately!
+                $buy_lines = array();
+                $seen_buy  = array();
+                foreach ($store_low as $r) {
                     $tag = floatval($r['current_qty']) <= 0 ? '🔴 OUT' : '🟡 LOW';
-                    return "{$tag} **{$r['item_name']}** ({$r['current_qty']} {$r['unit']})";
-                }, $low);
-                return array('reply' => "🛒 **Buy List (" . count($low) . "):**\n" . implode("\n", $lines), 'refresh' => false, 'mood' => 'idle');
+                    $buy_lines[] = "{$tag} **{$r['item_name']}** ({$r['current_qty']} {$r['unit']} in Store)";
+                    $seen_buy[strtolower($r['item_name'])] = true;
+                }
+                $t_bar = $wpdb->prefix . 'kc_bar_products';
+                if (kc_staff_ai_table_exists($t_bar)) {
+                    $bar_out = $wpdb->get_results("SELECT name FROM $t_bar WHERE is_active = 1 AND current_stock <= 0 LIMIT 12", ARRAY_A) ?: array();
+                    foreach ($bar_out as $bo) {
+                        if (!kc_staff_ai_find_store_match($bo['name'], $store_all) && empty($seen_buy[strtolower($bo['name'])])) {
+                            $buy_lines[] = "🔴 **{$bo['name']}** (0 at Bar & 0 in Store)";
+                            $seen_buy[strtolower($bo['name'])] = true;
+                        }
+                    }
+                }
+                $t_raw = $wpdb->prefix . 'kc_kitchen_raw_stocks';
+                if (kc_staff_ai_table_exists($t_raw)) {
+                    $raw_out = $wpdb->get_results("SELECT name FROM $t_raw WHERE is_active = 1 AND current_qty <= 0 LIMIT 12", ARRAY_A) ?: array();
+                    foreach ($raw_out as $ro) {
+                        if (!kc_staff_ai_find_store_match($ro['name'], $store_all) && empty($seen_buy[strtolower($ro['name'])])) {
+                            $buy_lines[] = "🔴 **{$ro['name']}** (0 at Kitchen & 0 in Store)";
+                            $seen_buy[strtolower($ro['name'])] = true;
+                        }
+                    }
+                }
+
+                if (empty($buy_lines) && empty($recs)) {
+                    return array('reply' => '✅ Store, Bar & Kitchen are all stacked! Nothing to buy.', 'refresh' => false, 'mood' => 'success');
+                }
+
+                $sections = array();
+                $actions  = array();
+                if (!empty($recs)) {
+                    $p_lines = array();
+                    foreach (array_slice($recs, 0, 5) as $rc) {
+                        $p_lines[] = "• **{$rc['target_name']}** (" . ucfirst($rc['target_dept']) . ") ← Store has {$rc['store_qty']} {$rc['store_unit']}";
+                        $actions[] = array('label' => "📦 Pull {$rc['store_name']} → " . ucfirst($rc['target_dept']), 'cmd' => $rc['pull_cmd']);
+                    }
+                    if (count($recs) >= 2) {
+                        array_unshift($actions, array('label' => '🚀 Pull All Ready (' . min(count($recs), 10) . ')', 'cmd' => 'Pull all ready from store'));
+                    }
+                    $sections[] = "⚡ **Pull from Store First (" . count($recs) . "):**\n" . implode("\n", $p_lines);
+                }
+                if (!empty($buy_lines)) {
+                    $sections[] = "🛒 **Buy Immediately (" . count($buy_lines) . "):**\n" . implode("\n", array_slice($buy_lines, 0, 10));
+                }
+                return array(
+                    'reply'   => implode("\n\n", $sections),
+                    'actions' => array_slice($actions, 0, 5),
+                    'refresh' => false,
+                    'mood'    => empty($buy_lines) ? 'success' : 'idle',
+                    'badge'   => 'Smart Buy List',
+                );
             }
             if ($qtype === 'item_check') {
                 $all = $wpdb->get_results("SELECT * FROM $table_items WHERE is_active = 1", ARRAY_A);
@@ -1862,6 +2811,77 @@ function kc_staff_ai_execute_plan($plan, $department, $staff_name, $is_admin) {
                 'reply'   => "📈 **{$label}:** **₦" . number_format($grand) . "** total!\n🏨 ₦" . number_format($hotel_rev) . " • 🍸 ₦" . number_format($bar_rev) . " • 🍳 ₦" . number_format($kit_rev) . "\nBalances: ₦" . number_format($hotel_bal) . " • Store alerts: {$low_store}",
                 'refresh' => false,
                 'mood'    => 'success',
+            );
+
+        // -----------------------------------------------------------------
+        // EXECUTIVE BOSS BRIEFING & ANOMALY RADAR (/metrics/)
+        // -----------------------------------------------------------------
+        case 'metrics_boss_briefing':
+            $t_hotel = $wpdb->prefix . 'kc_hotel_bookings';
+            $t_bar   = $wpdb->prefix . 'kc_bar_products';
+            $t_store = $wpdb->prefix . 'kc_store_items';
+            $bullets = array();
+            $actions = array();
+            $issues  = 0;
+
+            // 1. Checked-out bookings still owing money
+            if (kc_staff_ai_table_exists($t_hotel)) {
+                $co_owing = $wpdb->get_row("SELECT COUNT(*) as cnt, COALESCE(SUM(balance_due),0) as tot FROM $t_hotel WHERE booking_status = 'checked_out' AND balance_due > 0", ARRAY_A);
+                if (intval($co_owing['cnt']) > 0) {
+                    $issues++;
+                    $bullets[] = "🔴 **Checked-out Debts:** " . intval($co_owing['cnt']) . " departed guest(s) still owe **₦" . number_format(floatval($co_owing['tot'])) . "**!";
+                    $actions[] = array('label' => '💰 View Balances', 'cmd' => 'Show unpaid balances');
+                } else {
+                    $bullets[] = "🟢 **Checked-out Debts:** Clean — ₦0 owed by departed guests.";
+                }
+
+                // 2. Unverified bank transfers waiting > 30 mins
+                $cutoff = date('Y-m-d H:i:s', strtotime('-30 minutes', strtotime(current_time('mysql'))));
+                $stale_trf = intval($wpdb->get_var($wpdb->prepare(
+                    "SELECT COUNT(*) FROM $t_hotel WHERE transfer_claimed = 1 AND transfer_verified = 0 AND created_at <= %s AND booking_status != 'cancelled'",
+                    $cutoff
+                )));
+                if ($stale_trf > 0) {
+                    $issues++;
+                    $bullets[] = "🟠 **Stale Transfers:** **{$stale_trf}** bank transfer(s) unverified for >30 mins!";
+                    $actions[] = array('label' => '🔔 Pending Transfers', 'cmd' => 'Show pending transfers');
+                } else {
+                    $bullets[] = "🟢 **Transfers:** No transfer stuck >30 mins.";
+                }
+            }
+
+            // 3. High Bar breakage (>= 3)
+            if (kc_staff_ai_table_exists($t_bar)) {
+                $brk = $wpdb->get_results("SELECT name, breakage FROM $t_bar WHERE is_active = 1 AND breakage >= 3 ORDER BY breakage DESC LIMIT 3", ARRAY_A);
+                if (!empty($brk)) {
+                    $issues++;
+                    $b_names = array_map(function ($r) { return "{$r['name']} ({$r['breakage']})"; }, $brk);
+                    $bullets[] = "🟠 **High Bar Breakage:** " . implode(', ', $b_names) . ".";
+                } else {
+                    $bullets[] = "🟢 **Bar Breakage:** Normal (no spikes).";
+                }
+            }
+
+            // 4. Critical Store outages (0 left) + Store-to-Dept ready pulls
+            if (kc_staff_ai_table_exists($t_store)) {
+                $out_cnt = intval($wpdb->get_var("SELECT COUNT(*) FROM $t_store WHERE is_active = 1 AND current_qty <= 0"));
+                $recs    = kc_staff_ai_get_store_recommendations('all', false);
+                if ($out_cnt > 0 || !empty($recs)) {
+                    if ($out_cnt > 0) $issues++;
+                    $bullets[] = ($out_cnt > 0 ? '🔴' : '🟡') . " **Store Radar:** **{$out_cnt}** item(s) completely OUT • **" . count($recs) . "** ready to pull to Bar/Kitchen.";
+                    $actions[] = array('label' => '🛒 Smart Buy List', 'cmd' => 'Items to buy');
+                } else {
+                    $bullets[] = "🟢 **Store Radar:** Stocked & synced across all desks.";
+                }
+            }
+
+            $head = $issues > 0 ? "🚨 **Boss Briefing — {$issues} Alert(s) to Eye:**" : "👑 **Boss Briefing — All Systems Green!**";
+            return array(
+                'reply'   => $head . "\n" . implode("\n", $bullets),
+                'actions' => $actions,
+                'refresh' => false,
+                'mood'    => $issues > 0 ? 'alert' : 'success',
+                'badge'   => $issues > 0 ? "{$issues} Alert(s)" : 'All Clear ✓',
             );
 
         // -----------------------------------------------------------------
@@ -1906,33 +2926,38 @@ function kc_render_staff_assistant($department = 'reception') {
     $quick_chips = array(
         'reception' => array(
             array('label' => '🟢 Free rooms',       'cmd' => 'Show available rooms', 'send' => true),
-            array('label' => '📊 Today',            'cmd' => "Today's summary", 'send' => true),
+            array('label' => '🧾 My shift',         'cmd' => 'My shift summary', 'send' => true),
+            array('label' => '🔔 Transfers',        'cmd' => 'Show pending transfers', 'send' => true),
             array('label' => '💰 Balances',         'cmd' => 'Show unpaid balances', 'send' => true),
+            array('label' => '🔍 Find guest',       'cmd' => 'Find guest ', 'send' => false),
             array('label' => '🛏️ Check in',         'cmd' => 'Check in [Name] room [No] 1 night [Amt] cash', 'send' => false),
-            array('label' => '🚪 Check out',        'cmd' => 'Check out room ', 'send' => false),
         ),
         'bar' => array(
             array('label' => '⚡ In Store?',        'cmd' => 'What is available in store for bar?', 'send' => true),
-            array('label' => '🍸 Sales today',      'cmd' => 'Bar sales today', 'send' => true),
+            array('label' => '🔥 Top sellers',      'cmd' => 'Top sellers today', 'send' => true),
+            array('label' => '🧾 My shift',         'cmd' => 'My shift summary', 'send' => true),
             array('label' => '⚠️ Low stock',        'cmd' => 'Low stock drinks', 'send' => true),
             array('label' => '🧾 Quick sell',       'cmd' => 'Sell 2 Heineken pos', 'send' => false),
         ),
         'kitchen' => array(
             array('label' => '⚡ In Store?',        'cmd' => 'What is available in store for kitchen?', 'send' => true),
-            array('label' => '🍳 Sales today',      'cmd' => 'Kitchen sales today', 'send' => true),
+            array('label' => '🔥 Top sellers',      'cmd' => 'Top sellers today', 'send' => true),
+            array('label' => '🧾 My shift',         'cmd' => 'My shift summary', 'send' => true),
             array('label' => '⚠️ Low raw stock',    'cmd' => 'Low raw stock', 'send' => true),
             array('label' => '🍽️ Quick order',      'cmd' => 'Order 2 Jollof Rice pos', 'send' => false),
         ),
         'storekeeper' => array(
             array('label' => '⚡ Bar/Kitchen need', 'cmd' => 'Store recommendations', 'send' => true),
-            array('label' => '🛒 Buy list',         'cmd' => 'Items to buy', 'send' => true),
+            array('label' => '🛒 Smart buy list',   'cmd' => 'Items to buy', 'send' => true),
+            array('label' => '🚀 Pull all ready',   'cmd' => 'Pull all ready from store', 'send' => true),
             array('label' => '📥 Stock in',         'cmd' => 'Stock in 5 ', 'send' => false),
             array('label' => '📤 Issue out',        'cmd' => 'Issue 2  to Kitchen', 'send' => false),
         ),
         'metrics' => array(
+            array('label' => '👑 Boss briefing',    'cmd' => 'Boss briefing', 'send' => true),
             array('label' => '📈 Today',            'cmd' => "Today's executive summary", 'send' => true),
-            array('label' => '📅 This month',       'cmd' => 'Monthly report', 'send' => true),
-            array('label' => '⚡ Store matches',    'cmd' => 'Store recommendations', 'send' => true),
+            array('label' => '🔥 Top sellers',      'cmd' => 'Top sellers today', 'send' => true),
+            array('label' => '🛒 Smart buy list',   'cmd' => 'Items to buy', 'send' => true),
             array('label' => '💰 Balances',         'cmd' => 'Show unpaid balances', 'send' => true),
         ),
     );
@@ -2021,19 +3046,23 @@ function kc_render_staff_assistant($department = 'reception') {
         50% { transform: translateY(-4px); }
       }
 
-      /* DIE-CUT STICKER BUTTON */
+      /* DIE-CUT STICKER BUTTON (DRAGGABLE) */
       .kc-ai-sticker-btn {
         width: 86px;
         height: 86px;
         border: none;
         background: transparent;
         padding: 0;
-        cursor: pointer;
+        cursor: grab;
         position: relative;
         outline: none;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
         animation: kcStickerFloat 3s ease-in-out infinite;
         transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
       }
+      .kc-ai-sticker-btn.kc-dragging { cursor: grabbing; animation: none; transform: scale(1.08); }
       .kc-ai-sticker-btn:hover { transform: scale(1.12) rotate(-5deg); }
       .kc-ai-sticker-btn:active { transform: scale(0.94); }
       .kc-ai-sticker-btn svg {
@@ -2042,6 +3071,19 @@ function kc_render_staff_assistant($department = 'reception') {
         overflow: visible;
         filter: drop-shadow(0 8px 14px rgba(2, 132, 199, 0.34));
       }
+      .kc-ai-sticker-btn[data-mood="alert"] svg {
+        filter: drop-shadow(0 8px 16px rgba(242, 92, 5, 0.5));
+      }
+      .kc-ai-sticker-btn[data-mood="alert"] { animation: kcStickerAlert 1.2s ease-in-out infinite; }
+      @keyframes kcStickerAlert {
+        0%, 100% { transform: translateY(0) rotate(0deg); }
+        25% { transform: translateY(-5px) rotate(-6deg); }
+        75% { transform: translateY(-5px) rotate(6deg); }
+      }
+      .kc-ai-sticker-btn[data-mood="wink"] .kc-eye-right { transform-origin: 66px 55px; transform: scaleY(0.14); }
+      .kc-ai-sticker-btn[data-mood="alert"] .kc-mascot-eyes ellipse { fill: #fbbf24; }
+      .kc-ai-sticker-btn[data-mood="working"] .kc-mascot-eyes ellipse { fill: #fde047; }
+      .kc-ai-sticker-btn[data-mood="success"] .kc-mascot-eyes ellipse { fill: #34d399; }
 
       /* PROACTIVE ALERT COUNTER ON STICKER */
       .kc-ai-alert-badge {
@@ -2249,6 +3291,34 @@ function kc_render_staff_assistant($department = 'reception') {
       .kc-ai-action-row {
         display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px;
       }
+      .kc-ai-undo-btn {
+        border: 1px solid #cbd5e1;
+        border-radius: 999px;
+        padding: 4px 10px;
+        font-size: 11px;
+        font-weight: 800;
+        cursor: pointer;
+        background: #f8fafc;
+        color: #334155;
+        transition: all 0.15s;
+      }
+      .kc-ai-undo-btn:hover:not(:disabled) { background: #fee2e2; color: #991b1b; border-color: #fca5a5; }
+      .kc-ai-undo-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+      .kc-ai-link-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        text-decoration: none;
+        border-radius: 999px;
+        padding: 5px 11px;
+        font-size: 11px;
+        font-weight: 800;
+        background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+        color: #ffffff !important;
+        box-shadow: 0 3px 8px rgba(16, 185, 129, 0.28);
+        transition: transform 0.15s;
+      }
+      .kc-ai-link-btn:hover { transform: translateY(-1px) scale(1.03); }
       .kc-ai-action-tag {
         display: inline-flex; align-items: center; gap: 4px; margin-top: 6px;
         padding: 2px 8px; border-radius: 20px; background: #ecfdf5; color: #065f46;
@@ -2325,6 +3395,7 @@ function kc_render_staff_assistant($department = 'reception') {
             </div>
           </div>
           <div class="kc-ai-header-actions">
+            <button type="button" class="kc-ai-icon-btn" id="kcAiMuteToggle" title="Toggle Chime Sound">🔊</button>
             <button type="button" class="kc-ai-icon-btn" id="kcAiSettingsToggle" title="Admin Gemini Key">⚙️</button>
             <button type="button" class="kc-ai-icon-btn" id="kcAiCloseBtn" title="Minimize">&times;</button>
           </div>
@@ -2412,10 +3483,10 @@ function kc_render_staff_assistant($department = 'reception') {
             <circle cx="54" cy="23" r="3" fill="#ffffff"/>
             <rect x="26" y="42" width="56" height="29" rx="14.5" fill="#082f49" stroke="#e0f2fe" stroke-width="2.5"/>
             <g class="kc-mascot-eyes">
-              <ellipse cx="42" cy="55" rx="5.2" ry="6.2" fill="#38bdf8"/>
+              <ellipse class="kc-eye-left" cx="42" cy="55" rx="5.2" ry="6.2" fill="#38bdf8"/>
               <circle cx="43.8" cy="52.8" r="2" fill="#ffffff"/>
-              <ellipse cx="66" cy="55" rx="5.2" ry="6.2" fill="#38bdf8"/>
-              <circle cx="67.8" cy="52.8" r="2" fill="#ffffff"/>
+              <ellipse class="kc-eye-right" cx="66" cy="55" rx="5.2" ry="6.2" fill="#38bdf8"/>
+              <circle class="kc-eye-right" cx="67.8" cy="52.8" r="2" fill="#ffffff"/>
             </g>
             <ellipse cx="33" cy="61" rx="3.5" ry="2" fill="rgba(251, 146, 60, 0.65)"/>
             <ellipse cx="75" cy="61" rx="3.5" ry="2" fill="rgba(251, 146, 60, 0.65)"/>
@@ -2450,6 +3521,7 @@ function kc_render_staff_assistant($department = 'reception') {
         const msgsEl         = document.getElementById('kcAiMessages');
         const chipsEl        = document.getElementById('kcAiChips');
         const settingsToggle = document.getElementById('kcAiSettingsToggle');
+        const muteToggle     = document.getElementById('kcAiMuteToggle');
         const settingsBar    = document.getElementById('kcAiSettingsBar');
         const saveKeyBtn     = document.getElementById('kcAiSaveKeyBtn');
         const engineStatus   = document.getElementById('kcAiEngineStatus');
@@ -2459,6 +3531,138 @@ function kc_render_staff_assistant($department = 'reception') {
         let wasUnlocked   = false;
         let hasStoreAlert = false;
         let bubbleIdx     = 0;
+        let isMuted       = false;
+        let cmdHistory    = [];
+        let histIndex     = -1;
+        let histDraft     = '';
+        let dragMoved     = false;
+
+        try {
+          isMuted = localStorage.getItem('kc_ai_muted') === '1';
+          if (muteToggle) muteToggle.textContent = isMuted ? '🔇' : '🔊';
+          const savedHist = sessionStorage.getItem('kc_ai_hist_' + DEPT);
+          if (savedHist) {
+            const parsed = JSON.parse(savedHist);
+            if (Array.isArray(parsed)) cmdHistory = parsed.slice(-25);
+          }
+        } catch (e) {}
+
+        function playChime(kind) {
+          if (isMuted) return;
+          try {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) return;
+            const ctx  = new Ctx();
+            const now  = ctx.currentTime;
+            const osc  = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.type = 'sine';
+            if (kind === 'alert') {
+              osc.frequency.setValueAtTime(660, now);
+              osc.frequency.exponentialRampToValueAtTime(880, now + 0.09);
+              gain.gain.setValueAtTime(0.06, now);
+              gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+              osc.start(now); osc.stop(now + 0.17);
+            } else if (kind === 'undo') {
+              osc.frequency.setValueAtTime(520, now);
+              osc.frequency.exponentialRampToValueAtTime(340, now + 0.12);
+              gain.gain.setValueAtTime(0.06, now);
+              gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+              osc.start(now); osc.stop(now + 0.17);
+            } else {
+              osc.frequency.setValueAtTime(587.33, now);
+              osc.frequency.exponentialRampToValueAtTime(880, now + 0.09);
+              gain.gain.setValueAtTime(0.06, now);
+              gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+              osc.start(now); osc.stop(now + 0.19);
+            }
+            setTimeout(() => { try { ctx.close(); } catch (e) {} }, 350);
+          } catch (e) {}
+        }
+
+        if (muteToggle) {
+          muteToggle.addEventListener('click', () => {
+            isMuted = !isMuted;
+            muteToggle.textContent = isMuted ? '🔇' : '🔊';
+            try { localStorage.setItem('kc_ai_muted', isMuted ? '1' : '0'); } catch (e) {}
+            if (!isMuted) playChime('success');
+          });
+        }
+
+        // DRAGGABLE STICKER WITH VIEWPORT CLAMPING & LOCALSTORAGE PERSISTENCE
+        function applyStickerPos(rightPx, bottomPx) {
+          const maxR = Math.max(12, window.innerWidth - 102);
+          const maxB = Math.max(12, window.innerHeight - 102);
+          const r = Math.min(Math.max(10, Math.round(rightPx)), maxR);
+          const b = Math.min(Math.max(10, Math.round(bottomPx)), maxB);
+          root.style.right  = r + 'px';
+          root.style.bottom = b + 'px';
+          return { right: r, bottom: b };
+        }
+        try {
+          const savedPos = localStorage.getItem('kc_ai_pos_' + DEPT);
+          if (savedPos) {
+            const p = JSON.parse(savedPos);
+            if (p && typeof p.right === 'number' && typeof p.bottom === 'number') {
+              applyStickerPos(p.right, p.bottom);
+            }
+          }
+        } catch (e) {}
+
+        window.addEventListener('resize', () => {
+          const curR = parseFloat(root.style.right);
+          const curB = parseFloat(root.style.bottom);
+          if (!isNaN(curR) && !isNaN(curB)) applyStickerPos(curR, curB);
+        });
+
+        let dragStartX = 0, dragStartY = 0, origRight = 22, origBottom = 22, isPointerDown = false;
+        function startDrag(clientX, clientY) {
+          isPointerDown = true;
+          dragMoved = false;
+          dragStartX = clientX;
+          dragStartY = clientY;
+          const cs = getComputedStyle(root);
+          origRight  = parseFloat(cs.right) || 22;
+          origBottom = parseFloat(cs.bottom) || 22;
+        }
+        function moveDrag(clientX, clientY) {
+          if (!isPointerDown) return;
+          const dx = clientX - dragStartX;
+          const dy = clientY - dragStartY;
+          if (!dragMoved && (Math.abs(dx) > 6 || Math.abs(dy) > 6)) {
+            dragMoved = true;
+            stickerBtn.classList.add('kc-dragging');
+          }
+          if (dragMoved) {
+            applyStickerPos(origRight - dx, origBottom - dy);
+          }
+        }
+        function endDrag() {
+          if (!isPointerDown) return;
+          isPointerDown = false;
+          stickerBtn.classList.remove('kc-dragging');
+          if (dragMoved) {
+            try {
+              localStorage.setItem('kc_ai_pos_' + DEPT, JSON.stringify({
+                right: parseFloat(root.style.right) || 22,
+                bottom: parseFloat(root.style.bottom) || 22,
+              }));
+            } catch (e) {}
+            setTimeout(() => { dragMoved = false; }, 120);
+          }
+        }
+        stickerBtn.addEventListener('mousedown', (e) => startDrag(e.clientX, e.clientY));
+        window.addEventListener('mousemove', (e) => moveDrag(e.clientX, e.clientY));
+        window.addEventListener('mouseup', endDrag);
+        stickerBtn.addEventListener('touchstart', (e) => {
+          if (e.touches && e.touches[0]) startDrag(e.touches[0].clientX, e.touches[0].clientY);
+        }, { passive: true });
+        window.addEventListener('touchmove', (e) => {
+          if (isPointerDown && e.touches && e.touches[0]) moveDrag(e.touches[0].clientX, e.touches[0].clientY);
+        }, { passive: true });
+        window.addEventListener('touchend', endDrag);
 
         function isDashboardUnlocked() {
           if (IS_WP_ADMIN) return true;
@@ -2555,14 +3759,25 @@ function kc_render_staff_assistant($department = 'reception') {
 
             const d = json.data;
             if (d.count > 0 && d.recs && d.recs.length > 0) {
+              const prevAlert = hasStoreAlert;
               hasStoreAlert = true;
               alertBadge.textContent = String(d.count);
               alertBadge.classList.add('kc-show');
+              if (stickerBtn.getAttribute('data-mood') === 'idle') setMood('alert');
+              if (!prevAlert) playChime('alert');
               if (d.bubble && speechText) {
                 speechText.textContent = d.bubble;
                 speechPill.classList.add('kc-alert-pill');
               }
               storeBannerLst.innerHTML = '';
+              if (d.recs.length >= 2) {
+                const allBtn = document.createElement('button');
+                allBtn.type = 'button';
+                allBtn.className = 'kc-ai-pull-btn';
+                allBtn.textContent = `🚀 Pull All Ready (${d.recs.length})`;
+                allBtn.addEventListener('click', () => submitCommand(DEPT === 'bar' || DEPT === 'kitchen' ? `Pull all ready from store to ${DEPT}` : 'Pull all ready from store'));
+                storeBannerLst.appendChild(allBtn);
+              }
               d.recs.forEach(r => {
                 const b = document.createElement('button');
                 b.type = 'button';
@@ -2578,6 +3793,7 @@ function kc_render_staff_assistant($department = 'reception') {
               alertBadge.classList.remove('kc-show');
               speechPill.classList.remove('kc-alert-pill');
               storeBanner.classList.remove('kc-show');
+              if (stickerBtn.getAttribute('data-mood') === 'alert') setMood('idle');
             }
           } catch (e) {}
         }
@@ -2627,22 +3843,81 @@ function kc_render_staff_assistant($department = 'reception') {
             .replace(/`([^`]+)`/g, '<code style="background:#e0f2fe;color:#0369a1;padding:1px 5px;border-radius:5px;font-size:12px;">$1</code>');
         }
 
-        function appendMsg(role, text, badge, refreshed, actions) {
+        async function runUndo(undoToken, btnEl) {
+          if (!undoToken) return;
+          if (btnEl) { btnEl.disabled = true; btnEl.textContent = '↩️ Undoing...'; }
+          setMood('working');
+          try {
+            const auth = getAuthPayload();
+            const fd   = new FormData();
+            fd.append('action', 'kc_staff_ai_undo');
+            fd.append('undo_token', undoToken);
+            Object.keys(auth).forEach(k => fd.append(k, auth[k]));
+            const res  = await fetch(AJAX_URL, { method: 'POST', body: fd });
+            const json = await res.json();
+            if (json && json.success && json.data) {
+              if (btnEl) btnEl.textContent = '✓ Undone';
+              appendMsg('bot', json.data.reply || '↩️ Undone!', json.data.badge || 'Undone', Boolean(json.data.refresh));
+              playChime('undo');
+              setMood('wink', 1200);
+              if (json.data.refresh) {
+                refreshActiveDashboard();
+                setTimeout(runProactiveScan, 500);
+              }
+            } else {
+              if (btnEl) btnEl.textContent = '⏱️ Expired';
+              appendMsg('bot', '⚠️ ' + ((json && json.data && json.data.message) || 'Could not undo.'));
+              setMood(hasStoreAlert ? 'alert' : 'idle');
+            }
+          } catch (e) {
+            if (btnEl) { btnEl.disabled = false; btnEl.textContent = '↩️ Undo'; }
+            appendMsg('bot', '⚠️ Network hiccup on undo.');
+            setMood(hasStoreAlert ? 'alert' : 'idle');
+          }
+        }
+
+        function appendMsg(role, text, badge, refreshed, actions, undoToken, links) {
           const div = document.createElement('div');
           div.className = 'kc-ai-msg ' + (role === 'user' ? 'kc-ai-msg-user' : 'kc-ai-msg-bot');
           div.innerHTML = formatMessageHtml(text);
 
-          if (Array.isArray(actions) && actions.length > 0) {
+          const hasActions = Array.isArray(actions) && actions.length > 0;
+          const hasLinks   = Array.isArray(links) && links.length > 0;
+          const hasUndo    = Boolean(undoToken);
+
+          if (hasActions || hasLinks || hasUndo) {
             const row = document.createElement('div');
             row.className = 'kc-ai-action-row';
-            actions.forEach(act => {
-              const btn = document.createElement('button');
-              btn.type = 'button';
-              btn.className = 'kc-ai-pull-btn';
-              btn.textContent = act.label || 'Run';
-              btn.addEventListener('click', () => submitCommand(act.cmd));
-              row.appendChild(btn);
-            });
+            if (hasActions) {
+              actions.forEach(act => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'kc-ai-pull-btn';
+                btn.textContent = act.label || 'Run';
+                btn.addEventListener('click', () => submitCommand(act.cmd));
+                row.appendChild(btn);
+              });
+            }
+            if (hasLinks) {
+              links.forEach(lk => {
+                if (!lk || !lk.url) return;
+                const a = document.createElement('a');
+                a.className = 'kc-ai-link-btn';
+                a.href = lk.url;
+                a.target = '_blank';
+                a.rel = 'noopener noreferrer';
+                a.textContent = lk.label || 'Open Link';
+                row.appendChild(a);
+              });
+            }
+            if (hasUndo) {
+              const ubtn = document.createElement('button');
+              ubtn.type = 'button';
+              ubtn.className = 'kc-ai-undo-btn';
+              ubtn.textContent = '↩️ Undo';
+              ubtn.addEventListener('click', () => runUndo(undoToken, ubtn));
+              row.appendChild(ubtn);
+            }
             div.appendChild(row);
           }
 
@@ -2668,10 +3943,36 @@ function kc_render_staff_assistant($department = 'reception') {
           }
         }
 
-        stickerBtn.addEventListener('click', () => toggleDrawer());
+        stickerBtn.addEventListener('click', () => {
+          if (dragMoved) return;
+          toggleDrawer();
+        });
         speechPill.addEventListener('click', () => toggleDrawer(true));
         closeBtn.addEventListener('click', () => toggleDrawer(false));
         settingsToggle.addEventListener('click', () => settingsBar.classList.toggle('kc-open'));
+
+        // COMMAND HISTORY (UP / DOWN ARROWS)
+        input.addEventListener('keydown', (e) => {
+          if (e.key === 'ArrowUp' && cmdHistory.length > 0) {
+            e.preventDefault();
+            if (histIndex === -1) {
+              histDraft = input.value;
+              histIndex = cmdHistory.length - 1;
+            } else if (histIndex > 0) {
+              histIndex--;
+            }
+            input.value = cmdHistory[histIndex] || '';
+          } else if (e.key === 'ArrowDown' && histIndex !== -1) {
+            e.preventDefault();
+            if (histIndex < cmdHistory.length - 1) {
+              histIndex++;
+              input.value = cmdHistory[histIndex] || '';
+            } else {
+              histIndex = -1;
+              input.value = histDraft;
+            }
+          }
+        });
 
         chipsEl.querySelectorAll('.kc-ai-chip').forEach(btn => {
           btn.addEventListener('click', () => {
@@ -2686,6 +3987,14 @@ function kc_render_staff_assistant($department = 'reception') {
         async function submitCommand(rawText) {
           const text = String(rawText || '').trim();
           if (!text) return;
+
+          if (cmdHistory[cmdHistory.length - 1] !== text) {
+            cmdHistory.push(text);
+            if (cmdHistory.length > 25) cmdHistory.shift();
+            try { sessionStorage.setItem('kc_ai_hist_' + DEPT, JSON.stringify(cmdHistory)); } catch (e) {}
+          }
+          histIndex = -1;
+          histDraft = '';
 
           appendMsg('user', text);
           input.value = '';
@@ -2707,20 +4016,23 @@ function kc_render_staff_assistant($department = 'reception') {
 
             if (json && json.success && json.data) {
               const d = json.data;
-              appendMsg('bot', d.reply || 'Done! ⚡', d.badge || '', Boolean(d.refresh), d.actions || []);
-              setMood(d.mood === 'success' ? 'success' : 'idle', 1500);
+              appendMsg('bot', d.reply || 'Done! ⚡', d.badge || '', Boolean(d.refresh), d.actions || [], d.undo_token || '', d.links || []);
+              const nextMood = d.mood === 'alert' ? 'alert' : (d.mood === 'success' ? 'success' : (hasStoreAlert ? 'alert' : 'wink'));
+              setMood(nextMood, nextMood === 'alert' ? 0 : 1500);
+              if (d.mood === 'success') playChime('success');
+              else if (d.mood === 'alert') playChime('alert');
               if (d.refresh) {
                 refreshActiveDashboard();
                 setTimeout(runProactiveScan, 500);
               }
             } else {
               appendMsg('bot', '⚠️ ' + ((json && json.data && json.data.message) || 'Try that again!'));
-              setMood('idle');
+              setMood(hasStoreAlert ? 'alert' : 'idle');
             }
           } catch (err) {
             thinkingEl.remove();
             appendMsg('bot', '⚠️ Network hiccup — try again!');
-            setMood('idle');
+            setMood(hasStoreAlert ? 'alert' : 'idle');
           } finally {
             sendBtn.disabled = false;
             input.focus();
