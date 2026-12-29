@@ -19,50 +19,75 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow">
-  <meta name="theme-color" content="#09172e">
+  <meta name="theme-color" content="#0284c7">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="KC Manager">
   <link rel="manifest" href="<?php echo esc_url(home_url('/metrics/?kc_metrics_manifest=1')); ?>">
   <link rel="apple-touch-icon" href="<?php echo esc_url(get_template_directory_uri() . '/assets/icons/metrics-192.png'); ?>">
   <link rel="icon" type="image/png" href="<?php echo esc_url(get_template_directory_uri() . '/assets/icons/metrics-192.png'); ?>">
-  <title>Manager Master Dashboard | Kelvin Cameo Resort (RC 1513032)</title>
+  <title>Manager Master Dashboard | Kelvin Cameo Resort (RC 1613032)</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <style>
     :root {
-      --bg-deep: #f1f5f9;
+      --bg-deep: #f0f9ff;
       --bg-card: #ffffff;
       --bg-card-soft: #f8fafc;
-      --border: #e2e8f0;
-      --gold: #b45309;
-      --gold-accent: #d4af37;
-      --gold-soft: rgba(212, 175, 55, 0.14);
+      --border: #dbeafe;
+      --border-soft: #e2e8f0;
+      --sky-dark: #0284c7;
+      --sky-main: #0ea5e9;
+      --sky-light: #38bdf8;
+      --sky-tint: #e0f2fe;
+      --sky-mist: #f0f9ff;
+      --gold: #d97706;
+      --gold-accent: #f59e0b;
+      --orange-accent: #f25c05;
+      --gold-soft: rgba(245, 158, 11, 0.14);
       --text-main: #0f172a;
       --text-muted: #64748b;
-      --navy: #09172e;
-      --green: #15803d;
+      --navy: #0369a1;
+      --green: #059669;
       --blue: #0284c7;
       --orange: #ea580c;
       --red: #dc2626;
-      --radius: 14px;
+      --radius: 18px;
+      --shadow-card: 0 4px 20px rgba(2, 132, 199, 0.07), 0 1px 3px rgba(15, 23, 42, 0.04);
+      --shadow-hover: 0 12px 30px rgba(2, 132, 199, 0.13), 0 2px 6px rgba(15, 23, 42, 0.05);
     }
 
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-      background: var(--bg-deep);
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: linear-gradient(180deg, #e0f2fe 0%, #f0f9ff 18%, #f8fafc 48%, #f1f5f9 100%);
       color: var(--text-main);
       min-height: 100vh;
+      font-variant-numeric: tabular-nums;
+      -webkit-font-smoothing: antialiased;
     }
+
+    /* SELF-CONTAINED BRAND EMBLEM BADGE */
+    .brand-emblem-badge {
+      width: 50px;
+      height: 50px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      filter: drop-shadow(0 6px 14px rgba(2, 132, 199, 0.28));
+    }
+    .brand-emblem-badge svg { width: 100%; height: 100%; display: block; }
 
     /* PIN GATE */
     #metricsPinOverlay {
       position: fixed;
       inset: 0;
-      background: rgba(241, 245, 249, 0.94);
-      backdrop-filter: blur(12px);
+      background: radial-gradient(circle at 20% 20%, rgba(56, 189, 248, 0.24), transparent 50%),
+                  radial-gradient(circle at 80% 80%, rgba(245, 158, 11, 0.18), transparent 50%),
+                  rgba(240, 249, 255, 0.94);
+      backdrop-filter: blur(14px);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -71,42 +96,49 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
     }
     .pin-box {
       width: 100%;
-      max-width: 380px;
+      max-width: 390px;
       background: #ffffff;
-      border: 1px solid #cbd5e1;
-      border-radius: 20px;
-      padding: 2rem 1.75rem;
+      border: 1.5px solid #bae6fd;
+      border-radius: 26px;
+      padding: 2.1rem 1.85rem;
       text-align: center;
-      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.12);
+      box-shadow: 0 24px 60px rgba(2, 132, 199, 0.18);
+    }
+    .pin-box .brand-emblem-badge {
+      width: 58px;
+      height: 58px;
+      margin: 0 auto 0.85rem;
     }
     .pin-box h2 {
       font-family: 'Outfit', sans-serif;
-      margin: 0 0 0.4rem;
-      font-size: 1.4rem;
-      color: var(--navy);
+      margin: 0 0 0.35rem;
+      font-size: 1.45rem;
+      color: #0c4a6e;
     }
     .pin-box p {
-      margin: 0 0 1.25rem;
-      font-size: 0.85rem;
+      margin: 0 0 1.3rem;
+      font-size: 0.84rem;
       color: var(--text-muted);
     }
     .pin-dots {
       display: flex;
       justify-content: center;
-      gap: 0.75rem;
-      margin-bottom: 1.25rem;
+      gap: 0.8rem;
+      margin-bottom: 1.35rem;
     }
     .pin-dot {
-      width: 14px;
-      height: 14px;
+      width: 15px;
+      height: 15px;
       border-radius: 50%;
-      border: 2px solid #cbd5e1;
-      transition: all 0.15s ease;
+      border: 2px solid #bae6fd;
+      background: #f0f9ff;
+      transition: all 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
     }
     .pin-dot.filled {
-      background: var(--navy);
-      border-color: var(--navy);
-      box-shadow: 0 0 10px rgba(9, 23, 46, 0.25);
+      background: linear-gradient(135deg, #0284c7, #0ea5e9);
+      border-color: #0284c7;
+      transform: scale(1.15);
+      box-shadow: 0 0 12px rgba(14, 165, 233, 0.45);
     }
     .pin-pad {
       display: grid;
@@ -115,187 +147,375 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
     }
     .pin-key {
       background: #f8fafc;
-      border: 1px solid #e2e8f0;
-      color: var(--navy);
-      font-size: 1.15rem;
+      border: 1.5px solid #e2e8f0;
+      color: #0c4a6e;
+      font-family: 'Outfit', sans-serif;
+      font-size: 1.2rem;
       font-weight: 700;
       padding: 0.9rem 0;
-      border-radius: 12px;
+      border-radius: 14px;
       cursor: pointer;
       transition: all 0.15s ease;
     }
-    .pin-key:hover { background: #fef3c7; border-color: #f59e0b; }
+    .pin-key:hover {
+      background: #e0f2fe;
+      border-color: #38bdf8;
+      transform: translateY(-1px);
+    }
+    .pin-key:active { transform: scale(0.96); }
     .pin-err {
       color: var(--red);
-      font-size: 0.8rem;
-      min-height: 1.2rem;
-      margin-top: 0.75rem;
-      font-weight: 600;
+      font-size: 0.82rem;
+      min-height: 1.25rem;
+      margin-top: 0.8rem;
+      font-weight: 700;
     }
 
     /* LAYOUT */
     .wrap {
-      max-width: 1320px;
+      max-width: 1360px;
       margin: 0 auto;
-      padding: 1.5rem 1.25rem 3rem;
+      padding: 1.35rem 1.25rem 3.5rem;
     }
 
+    /* HERO SKY BLUE HEADER */
     .topbar {
+      background: linear-gradient(135deg, #0284c7 0%, #0ea5e9 56%, #38bdf8 100%);
+      border-radius: 22px;
+      padding: 1.35rem 1.5rem;
+      margin-bottom: 1rem;
+      color: #ffffff;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 14px 34px rgba(2, 132, 199, 0.24);
       display: flex;
       align-items: center;
       justify-content: space-between;
       flex-wrap: wrap;
       gap: 1rem;
-      padding-bottom: 1.25rem;
-      border-bottom: 1px solid var(--border);
-      margin-bottom: 1.5rem;
+    }
+    .topbar::before {
+      content: '';
+      position: absolute;
+      right: -60px;
+      top: -60px;
+      width: 260px;
+      height: 260px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(245, 158, 11, 0.28) 0%, rgba(255, 255, 255, 0.08) 55%, transparent 75%);
+      pointer-events: none;
     }
     .brand-title {
       display: flex;
       align-items: center;
-      gap: 0.85rem;
-    }
-    .brand-badge {
-      width: 44px;
-      height: 44px;
-      border-radius: 12px;
-      background: linear-gradient(135deg, #09172e, #1e3a8a);
-      color: #fde047;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-weight: 800;
-      font-size: 1.25rem;
-      flex-shrink: 0;
-      box-shadow: 0 6px 14px rgba(9, 23, 46, 0.18);
+      gap: 0.95rem;
+      position: relative;
+      z-index: 1;
     }
     .brand-title h1 {
       font-family: 'Outfit', sans-serif;
-      font-size: 1.45rem;
+      font-size: 1.55rem;
+      font-weight: 800;
       margin: 0;
-      line-height: 1.2;
-      color: var(--navy);
+      line-height: 1.18;
+      color: #ffffff;
+      letter-spacing: -0.02em;
     }
-    .brand-title span {
-      font-size: 0.8rem;
-      color: var(--text-muted);
-    }
-
-    .controls {
+    .brand-sub-row {
       display: flex;
       align-items: center;
       flex-wrap: wrap;
       gap: 0.5rem;
+      margin-top: 0.3rem;
     }
-    .period-btn {
-      background: #ffffff;
-      border: 1px solid #cbd5e1;
-      color: #475569;
-      padding: 0.5rem 0.9rem;
-      border-radius: 999px;
-      font-size: 0.82rem;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.15s ease;
+    .brand-title span {
+      font-size: 0.8rem;
+      color: rgba(255, 255, 255, 0.9);
+      font-weight: 500;
     }
-    .period-btn:hover { background: #f8fafc; border-color: #94a3b8; }
-    .period-btn.active {
-      background: var(--navy);
-      color: #ffffff;
-      border-color: var(--navy);
+    .live-badge-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: rgba(255, 255, 255, 0.18);
+      border: 1px solid rgba(255, 255, 255, 0.32);
+      color: #fef3c7;
+      font-size: 0.72rem;
       font-weight: 700;
+      padding: 0.18rem 0.6rem;
+      border-radius: 999px;
+      backdrop-filter: blur(6px);
+    }
+    .portal-links {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+      position: relative;
+      z-index: 1;
     }
     .nav-pill {
       text-decoration: none;
-      background: #e0f2fe;
-      border: 1px solid #bae6fd;
-      color: #0369a1;
-      padding: 0.5rem 0.85rem;
+      background: rgba(255, 255, 255, 0.18);
+      border: 1px solid rgba(255, 255, 255, 0.34);
+      color: #ffffff;
+      padding: 0.48rem 0.88rem;
       border-radius: 999px;
       font-size: 0.8rem;
-      font-weight: 600;
+      font-weight: 700;
+      backdrop-filter: blur(8px);
+      transition: all 0.18s ease;
     }
-    .nav-pill:hover { background: #bae6fd; }
+    .nav-pill:hover {
+      background: #ffffff;
+      color: #0284c7;
+      transform: translateY(-1px);
+      box-shadow: 0 6px 14px rgba(12, 74, 110, 0.18);
+    }
+
+    /* FLOATING PERIOD & ACTION TOOLBAR */
+    .controls-bar {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 0.7rem 0.9rem;
+      margin-bottom: 1.35rem;
+      box-shadow: var(--shadow-card);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.65rem;
+    }
+    .controls {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+    }
+    .period-btn {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      color: #475569;
+      padding: 0.5rem 0.92rem;
+      border-radius: 999px;
+      font-family: inherit;
+      font-size: 0.81rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .period-btn:hover {
+      background: #e0f2fe;
+      border-color: #7dd3fc;
+      color: #0369a1;
+    }
+    .period-btn.active {
+      background: linear-gradient(135deg, #0284c7 0%, #0ea5e9 100%);
+      color: #ffffff;
+      border-color: #0284c7;
+      font-weight: 700;
+      box-shadow: 0 4px 14px rgba(2, 132, 199, 0.3);
+    }
 
     /* KPI GRID */
     .kpi-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-      gap: 1rem;
+      grid-template-columns: repeat(auto-fit, minmax(255px, 1fr));
+      gap: 1.05rem;
       margin-bottom: 1.5rem;
     }
     .kpi-card {
       background: var(--bg-card);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 1.25rem;
+      padding: 1.3rem 1.35rem;
       position: relative;
       overflow: hidden;
-      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+      box-shadow: var(--shadow-card);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .kpi-card:hover {
+      transform: translateY(-3px);
+      box-shadow: var(--shadow-hover);
+    }
+    .kpi-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 4px;
+      background: linear-gradient(90deg, #0284c7, #38bdf8);
     }
     .kpi-card.highlight {
-      border-color: rgba(212, 175, 55, 0.7);
-      background: linear-gradient(145deg, #fffbeb 0%, #ffffff 70%);
+      border-color: rgba(245, 158, 11, 0.55);
+      background: linear-gradient(155deg, #fffbeb 0%, #ffffff 55%, #f0f9ff 100%);
     }
+    .kpi-card.highlight::before {
+      background: linear-gradient(90deg, #f59e0b, #f25c05, #0ea5e9);
+    }
+    .kpi-card.bar-accent::before { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
+    .kpi-card.kit-accent::before { background: linear-gradient(90deg, #059669, #34d399); }
+    .kpi-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-bottom: 0.6rem;
+    }
+    .kpi-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.15rem;
+      flex-shrink: 0;
+    }
+    .kpi-icon.gold { background: #fef3c7; }
+    .kpi-icon.sky  { background: #e0f2fe; }
+    .kpi-icon.amber { background: #ffedd5; }
+    .kpi-icon.emerald { background: #d1fae5; }
     .kpi-label {
-      font-size: 0.75rem;
+      font-size: 0.74rem;
       text-transform: uppercase;
       letter-spacing: 0.06em;
       color: var(--text-muted);
-      font-weight: 700;
-      margin-bottom: 0.45rem;
+      font-weight: 800;
     }
     .kpi-value {
       font-family: 'Outfit', sans-serif;
-      font-size: 1.85rem;
+      font-size: 2rem;
       font-weight: 800;
-      color: var(--navy);
-      margin-bottom: 0.35rem;
+      color: #0c4a6e;
+      line-height: 1.12;
+      margin-bottom: 0.45rem;
+      letter-spacing: -0.02em;
+    }
+    .kpi-card.highlight .kpi-value {
+      background: linear-gradient(135deg, #0c4a6e 0%, #0284c7 65%, #b45309 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
     }
     .kpi-sub {
       font-size: 0.82rem;
       color: var(--text-muted);
-      line-height: 1.45;
+      line-height: 1.5;
     }
     .kpi-sub strong { color: #0f172a; }
+    .kpi-period-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #e0f2fe;
+      color: #0369a1;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 0.18rem 0.55rem;
+      border-radius: 999px;
+      margin-bottom: 0.45rem;
+    }
+    .kpi-today-pulse {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      margin-top: 0.55rem;
+      padding: 0.25rem 0.65rem;
+      border-radius: 999px;
+      background: #f0f9ff;
+      border: 1px solid #bae6fd;
+      color: #0369a1;
+      font-size: 0.73rem;
+      font-weight: 700;
+    }
+
+    /* REVENUE MIX & OCCUPANCY MINI BARS */
+    .mix-bar {
+      display: flex;
+      height: 8px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: #e2e8f0;
+      margin: 0.55rem 0 0.4rem;
+      gap: 2px;
+    }
+    .mix-seg { height: 100%; transition: width 0.5s ease; }
+    .mix-hotel { background: linear-gradient(90deg, #0284c7, #38bdf8); }
+    .mix-bar-seg { background: linear-gradient(90deg, #f59e0b, #f25c05); }
+    .mix-kit { background: linear-gradient(90deg, #059669, #34d399); }
+    .mix-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.55rem;
+      font-size: 0.71rem;
+      color: #475569;
+      font-weight: 600;
+    }
+    .mix-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      margin-right: 4px;
+      vertical-align: middle;
+    }
+    .occ-bar-track {
+      height: 7px;
+      border-radius: 999px;
+      background: #e0f2fe;
+      overflow: hidden;
+      margin: 0.5rem 0 0.45rem;
+    }
+    .occ-bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #0284c7, #38bdf8);
+      transition: width 0.5s ease;
+    }
 
     /* PANELS */
     .panels-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-      gap: 1rem;
+      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+      gap: 1.05rem;
       margin-bottom: 1.5rem;
     }
     .panel {
       background: var(--bg-card);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 1.25rem;
-      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+      padding: 1.3rem;
+      box-shadow: var(--shadow-card);
+      transition: box-shadow 0.2s ease;
     }
+    .panel:hover { box-shadow: var(--shadow-hover); }
     .panel-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
       margin-bottom: 1rem;
-      padding-bottom: 0.65rem;
-      border-bottom: 1px solid var(--border);
+      padding-bottom: 0.75rem;
+      border-bottom: 1.5px solid #f0f9ff;
       gap: 0.5rem;
       flex-wrap: wrap;
     }
     .panel-head h3 {
       margin: 0;
       font-family: 'Outfit', sans-serif;
-      font-size: 1.05rem;
-      color: var(--navy);
+      font-size: 1.06rem;
+      font-weight: 700;
+      color: #0c4a6e;
     }
     .tag {
       font-size: 0.72rem;
       font-weight: 700;
-      padding: 0.2rem 0.55rem;
+      padding: 0.24rem 0.62rem;
       border-radius: 999px;
-      background: #f1f5f9;
-      color: #475569;
+      background: #e0f2fe;
+      color: #0369a1;
     }
     .tag.warn { background: #fee2e2; color: #b91c1c; }
     .tag.ok { background: #dcfce7; color: #15803d; }
@@ -303,29 +523,36 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
     .stat-list {
       display: flex;
       flex-direction: column;
-      gap: 0.55rem;
+      gap: 0.5rem;
     }
     .stat-row {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 0.88rem;
-      padding: 0.5rem 0.75rem;
+      font-size: 0.86rem;
+      padding: 0.56rem 0.82rem;
       background: #f8fafc;
-      border: 1px solid #f1f5f9;
-      border-radius: 8px;
+      border: 1px solid #eef2f6;
+      border-radius: 11px;
+      transition: background 0.15s ease, border-color 0.15s ease;
     }
-    .stat-row span { color: #475569; }
-    .stat-row strong { color: var(--navy); font-weight: 700; }
+    .stat-row:hover {
+      background: #f0f9ff;
+      border-color: #bae6fd;
+    }
+    .stat-row span { color: #475569; font-weight: 500; }
+    .stat-row strong { color: #0c4a6e; font-weight: 700; }
 
     /* TABLES */
     .tables-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
-      gap: 1rem;
+      gap: 1.05rem;
     }
     @media (max-width: 520px) {
       .tables-grid { grid-template-columns: 1fr; }
+      .topbar { padding: 1.1rem; }
+      .kpi-value { font-size: 1.65rem; }
     }
     .table-wrap { overflow-x: auto; }
     table {
@@ -335,18 +562,21 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
     }
     th, td {
       text-align: left;
-      padding: 0.65rem 0.5rem;
-      border-bottom: 1px solid var(--border);
+      padding: 0.7rem 0.55rem;
+      border-bottom: 1px solid #eef2f6;
     }
     th {
-      color: var(--text-muted);
-      font-size: 0.72rem;
+      color: #0369a1;
+      background: #f0f9ff;
+      font-size: 0.71rem;
+      font-weight: 800;
       text-transform: uppercase;
       letter-spacing: 0.05em;
     }
+    tbody tr:hover td { background: #f8fafc; }
     .status-pill {
       display: inline-block;
-      padding: 0.15rem 0.55rem;
+      padding: 0.18rem 0.6rem;
       border-radius: 999px;
       font-size: 0.72rem;
       font-weight: 700;
@@ -354,7 +584,7 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
     }
     .st-checked_in { background: #dcfce7; color: #15803d; }
     .st-reserved { background: #ffedd5; color: #c2410c; }
-    .st-checked_out { background: #f1f5f9; color: #475569; }
+    .st-checked_out { background: #e0f2fe; color: #0369a1; }
     .st-cancelled { background: #fee2e2; color: #b91c1c; }
 
     /* MONTHLY PRINTABLE REPORT */
@@ -369,7 +599,7 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
       border-radius: var(--radius);
       padding: 0.9rem 1.15rem;
       margin-bottom: 1.25rem;
-      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+      box-shadow: var(--shadow-card);
     }
     .report-toolbar-group {
       display: flex;
@@ -379,29 +609,31 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
     }
     .report-input {
       background: #f8fafc;
-      border: 1px solid #cbd5e1;
-      color: var(--navy);
-      padding: 0.45rem 0.75rem;
+      border: 1px solid #bae6fd;
+      color: #0c4a6e;
+      padding: 0.45rem 0.78rem;
       border-radius: 10px;
       font-family: inherit;
-      font-size: 0.85rem;
+      font-size: 0.84rem;
       font-weight: 600;
     }
     .btn-print {
-      background: linear-gradient(135deg, #09172e, #1e3a8a);
-      color: #fde047;
+      background: linear-gradient(135deg, #0284c7, #0ea5e9);
+      color: #ffffff;
       border: none;
-      padding: 0.55rem 1.15rem;
+      padding: 0.56rem 1.15rem;
       border-radius: 10px;
-      font-size: 0.85rem;
+      font-family: inherit;
+      font-size: 0.84rem;
       font-weight: 700;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
       gap: 0.4rem;
-      box-shadow: 0 4px 12px rgba(9, 23, 46, 0.2);
+      box-shadow: 0 5px 14px rgba(2, 132, 199, 0.28);
+      transition: all 0.16s ease;
     }
-    .btn-print:hover { opacity: 0.94; }
+    .btn-print:hover { transform: translateY(-1px); box-shadow: 0 8px 18px rgba(2, 132, 199, 0.35); }
 
     .report-paper {
       background: #ffffff;
@@ -601,7 +833,7 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
     @media print {
       body { background: #ffffff !important; }
       .wrap { max-width: 100%; padding: 0; }
-      .no-print, #metricsPinOverlay, .topbar { display: none !important; }
+      .no-print, #metricsPinOverlay, .topbar, .controls-bar { display: none !important; }
       .report-paper {
         border: none !important;
         box-shadow: none !important;
@@ -619,8 +851,22 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
   <!-- Manager PIN Lock -->
   <div id="metricsPinOverlay">
     <div class="pin-box">
-      <h2>👑 Manager Master Dashboard</h2>
-      <p>Enter Manager PIN to monitor all resort dashboards &amp; metrics</p>
+      <div class="brand-emblem-badge" aria-hidden="true">
+        <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="kcPinSky" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#0284c7"/>
+              <stop offset="55%" stop-color="#0ea5e9"/>
+              <stop offset="100%" stop-color="#38bdf8"/>
+            </linearGradient>
+          </defs>
+          <rect x="4" y="4" width="56" height="56" rx="16" fill="url(#kcPinSky)"/>
+          <ellipse cx="32" cy="32" rx="23" ry="11" transform="rotate(-24 32 32)" stroke="#f59e0b" stroke-width="2.6"/>
+          <text x="32" y="39" text-anchor="middle" fill="#ffffff" font-family="Outfit, sans-serif" font-weight="800" font-size="22" letter-spacing="0.5">KC</text>
+        </svg>
+      </div>
+      <h2>Manager Master Dashboard</h2>
+      <p>Enter Manager PIN to monitor Previous Day sales &amp; live resort metrics</p>
       <div class="pin-dots" id="metricsPinDots">
         <div class="pin-dot"></div>
         <div class="pin-dot"></div>
@@ -649,23 +895,30 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
   <div class="wrap">
     <header class="topbar">
       <div class="brand-title">
-        <div class="brand-badge">KC</div>
+        <div class="brand-emblem-badge" aria-hidden="true">
+          <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="kcHdrSky" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#0369a1"/>
+                <stop offset="60%" stop-color="#0ea5e9"/>
+                <stop offset="100%" stop-color="#7dd3fc"/>
+              </linearGradient>
+            </defs>
+            <rect x="3" y="3" width="58" height="58" rx="16" fill="url(#kcHdrSky)" stroke="rgba(255,255,255,0.45)" stroke-width="2"/>
+            <ellipse cx="32" cy="32" rx="23" ry="11" transform="rotate(-24 32 32)" stroke="#fbbf24" stroke-width="2.6"/>
+            <text x="32" y="39" text-anchor="middle" fill="#ffffff" font-family="Outfit, sans-serif" font-weight="800" font-size="22" letter-spacing="0.5">KC</text>
+          </svg>
+        </div>
         <div>
           <h1>Manager Master Dashboard</h1>
-          <span id="metaUpdated">Loading live data... &bull; RC 1513032</span>
+          <div class="brand-sub-row">
+            <span class="live-badge-pill">📅 Previous Day Sales View</span>
+            <span id="metaUpdated">Loading live data... &bull; RC 1613032</span>
+          </div>
         </div>
       </div>
 
-      <div class="controls">
-        <button type="button" class="period-btn active" data-period="today">Today</button>
-        <button type="button" class="period-btn" data-period="yesterday">Yesterday</button>
-        <button type="button" class="period-btn" data-period="7d">7 Days</button>
-        <button type="button" class="period-btn" data-period="30d">This Month</button>
-        <button type="button" class="period-btn" data-period="all">All Time</button>
-        <button type="button" class="period-btn" id="btnScrollItemsToBuy" style="background:#fef2f2; border-color:#fca5a5; color:#b91c1c; font-weight:800;">🛒 Items to Buy (<span id="topBuyBadgeCount">0</span>)</button>
-        <button type="button" class="period-btn" id="btnMonthlyReportView" style="background:#fef3c7; border-color:#d4af37; color:#92400e;">📄 Monthly Reports</button>
-        <button type="button" class="period-btn" id="btnRefreshMetrics" title="Refresh">↻ Refresh</button>
-        <button type="button" class="period-btn" id="btnInstallMetricsPwa" style="display:none; background:#fef3c7; border-color:#f59e0b; color:#92400e;">📲 Install App</button>
+      <div class="portal-links">
         <a href="<?php echo esc_url(home_url('/reception/')); ?>" class="nav-pill" target="_blank">🏨 Reception</a>
         <a href="<?php echo esc_url(home_url('/bar/')); ?>" class="nav-pill" target="_blank">🍸 Bar POS</a>
         <a href="<?php echo esc_url(home_url('/kitchen/')); ?>" class="nav-pill" target="_blank">🍽️ Kitchen</a>
@@ -673,33 +926,73 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
       </div>
     </header>
 
+    <div class="controls-bar no-print">
+      <div class="controls">
+        <button type="button" class="period-btn active" data-period="yesterday">📅 Previous Day</button>
+        <button type="button" class="period-btn" data-period="today">Today</button>
+        <button type="button" class="period-btn" data-period="7d">7 Days</button>
+        <button type="button" class="period-btn" data-period="30d">This Month</button>
+        <button type="button" class="period-btn" data-period="all">All Time</button>
+      </div>
+      <div class="controls">
+        <button type="button" class="period-btn" id="btnScrollItemsToBuy" style="background:#fef2f2; border-color:#fca5a5; color:#b91c1c; font-weight:800;">🛒 Items to Buy (<span id="topBuyBadgeCount">0</span>)</button>
+        <button type="button" class="period-btn" id="btnMonthlyReportView" style="background:#fffbeb; border-color:#f59e0b; color:#b45309; font-weight:700;">📄 Monthly Reports</button>
+        <button type="button" class="period-btn" id="btnRefreshMetrics" title="Refresh">↻ Refresh</button>
+        <button type="button" class="period-btn" id="btnInstallMetricsPwa" style="display:none; background:#fffbeb; border-color:#f59e0b; color:#b45309;">📲 Install App</button>
+      </div>
+    </div>
+
     <div id="liveOverviewView">
     <!-- TOP 4 KPI CARDS -->
     <section class="kpi-grid">
       <div class="kpi-card highlight">
-        <div class="kpi-label">Total Revenue Collected</div>
+        <div class="kpi-top">
+          <div class="kpi-label">Total Revenue Collected</div>
+          <span class="kpi-icon gold">💰</span>
+        </div>
+        <div class="kpi-period-chip" id="kpiPeriodLabel">Previous Day</div>
         <div class="kpi-value" id="kpiGrandTotal">₦0</div>
-        <div class="kpi-sub" id="kpiPeriodLabel">Today</div>
+        <div class="mix-bar" aria-label="Revenue share by department">
+          <div class="mix-seg mix-hotel" id="mixHotelSeg" style="width:0%;"></div>
+          <div class="mix-seg mix-bar-seg" id="mixBarSeg" style="width:0%;"></div>
+          <div class="mix-seg mix-kit" id="mixKitSeg" style="width:0%;"></div>
+        </div>
+        <div class="mix-legend">
+          <span><i class="mix-dot" style="background:#0ea5e9;"></i>Hotel <strong id="mixHotelPct">0%</strong></span>
+          <span><i class="mix-dot" style="background:#f59e0b;"></i>Bar <strong id="mixBarPct">0%</strong></span>
+          <span><i class="mix-dot" style="background:#059669;"></i>Kitchen <strong id="mixKitPct">0%</strong></span>
+        </div>
+        <div class="kpi-today-pulse" id="kpiTodayPulse">⚡ Today So Far: ₦0</div>
       </div>
 
       <div class="kpi-card">
-        <div class="kpi-label">Rooms Booked &amp; Occupancy</div>
+        <div class="kpi-top">
+          <div class="kpi-label">Rooms Booked &amp; Occupancy</div>
+          <span class="kpi-icon sky">🏨</span>
+        </div>
         <div class="kpi-value" id="kpiBookingsCount">0 Bookings</div>
+        <div class="occ-bar-track"><div class="occ-bar-fill" id="occBarFill"></div></div>
         <div class="kpi-sub">
-          <strong id="kpiOccupiedRooms">0 / 0</strong> rooms occupied &bull; Collected: <strong id="kpiHotelCollected">₦0</strong>
+          <strong id="kpiOccupiedRooms">0 / 0</strong> rooms occupied now &bull; Collected: <strong id="kpiHotelCollected">₦0</strong>
         </div>
       </div>
 
-      <div class="kpi-card">
-        <div class="kpi-label">Drinks Sold Total</div>
-        <div class="kpi-value" id="kpiDrinksSold">0 Bottles</div>
+      <div class="kpi-card bar-accent">
+        <div class="kpi-top">
+          <div class="kpi-label">Drinks Sold Total</div>
+          <span class="kpi-icon amber">🍸</span>
+        </div>
+        <div class="kpi-value" id="kpiDrinksSold">0 Drinks</div>
         <div class="kpi-sub">
           <strong id="kpiBarOrders">0</strong> orders &bull; Bar Sales: <strong id="kpiBarRevenue">₦0</strong>
         </div>
       </div>
 
-      <div class="kpi-card">
-        <div class="kpi-label">Kitchen &amp; Food Sold</div>
+      <div class="kpi-card kit-accent">
+        <div class="kpi-top">
+          <div class="kpi-label">Kitchen &amp; Food Sold</div>
+          <span class="kpi-icon emerald">🍽️</span>
+        </div>
         <div class="kpi-value" id="kpiKitchenSold">0 Items</div>
         <div class="kpi-sub">
           <strong id="kpiKitchenOrders">0</strong> orders &bull; Kitchen Sales: <strong id="kpiKitchenRevenue">₦0</strong>
@@ -812,7 +1105,7 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
               <option value="Kitchen">🍽️ Kitchen Priority</option>
               <option value="Bar">🍸 Bar</option>
             </select>
-            <button type="submit" class="period-btn" style="background:#09172e; color:#fff; border-color:#09172e; font-size:0.76rem;">+ Add</button>
+            <button type="submit" class="period-btn" style="background:linear-gradient(135deg,#0284c7,#0ea5e9); color:#fff; border-color:#0284c7; font-size:0.76rem; font-weight:700;">+ Add</button>
           </form>
         </div>
 
@@ -1104,7 +1397,7 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
       const AJAX_URL = <?php echo wp_json_encode($ajax_url); ?>;
       const IS_WP_ADMIN = <?php echo $is_wp_admin ? 'true' : 'false'; ?>;
       let sessionToken = sessionStorage.getItem('kc_metrics_token') || '';
-      let currentPeriod = 'today';
+      let currentPeriod = 'yesterday';
       let enteredPin = '';
 
       function fmtMoney(n) {
@@ -1174,6 +1467,20 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
           enteredPin = enteredPin.slice(0, -1);
           updateDots();
         });
+        document.addEventListener('keydown', (e) => {
+          if (overlay.style.display === 'none') return;
+          if (/^[0-9]$/.test(e.key) && enteredPin.length < 4) {
+            enteredPin += e.key;
+            updateDots();
+            if (enteredPin.length === 4) verifyPin(enteredPin);
+          } else if (e.key === 'Backspace') {
+            enteredPin = enteredPin.slice(0, -1);
+            updateDots();
+          } else if (e.key === 'Escape') {
+            enteredPin = '';
+            updateDots();
+          }
+        });
       }
 
       function loadMetrics() {
@@ -1191,14 +1498,40 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
               return;
             }
             const d = res.data;
-            document.getElementById('metaUpdated').textContent = `Updated: ${d.generated_at} • RC 1513032`;
+            document.getElementById('metaUpdated').textContent = `Updated: ${d.generated_at} • RC 1613032`;
             document.getElementById('kpiGrandTotal').textContent = fmtMoney(d.grand_revenue);
             document.getElementById('kpiPeriodLabel').textContent = d.period_label;
 
-            // Hotel KPIs
+            // Revenue mix bar (Hotel / Bar / Kitchen %)
+            const revTotal = Number(d.grand_revenue) || 0;
+            const hRev = Number(d.hotel && d.hotel.total_collected) || 0;
+            const bRev = Number(d.bar && d.bar.total_revenue) || 0;
+            const kRev = Number(d.kitchen && d.kitchen.total_revenue) || 0;
+            const hPct = revTotal > 0 ? Math.round((hRev / revTotal) * 100) : 0;
+            const bPct = revTotal > 0 ? Math.round((bRev / revTotal) * 100) : 0;
+            const kPct = revTotal > 0 ? Math.max(0, 100 - hPct - bPct) : 0;
+            const setW = (id, pct) => { const el = document.getElementById(id); if (el) el.style.width = pct + '%'; };
+            setW('mixHotelSeg', hPct);
+            setW('mixBarSeg', bPct);
+            setW('mixKitSeg', kPct);
+            const setPct = (id, pct) => { const el = document.getElementById(id); if (el) el.textContent = pct + '%'; };
+            setPct('mixHotelPct', hPct);
+            setPct('mixBarPct', bPct);
+            setPct('mixKitPct', kPct);
+
+            // Live Today Pulse pill
+            const pulseEl = document.getElementById('kpiTodayPulse');
+            if (pulseEl && d.today_snapshot) {
+              pulseEl.textContent = `⚡ Today So Far: ${fmtMoney(d.today_snapshot.grand_revenue)}`;
+              pulseEl.style.display = (currentPeriod === 'today') ? 'none' : 'inline-flex';
+            }
+
+            // Hotel KPIs & occupancy progress bar
             document.getElementById('kpiBookingsCount').textContent = `${d.hotel.bookings_count} Bookings`;
             document.getElementById('kpiOccupiedRooms').textContent = `${d.hotel.occupied_rooms} / ${d.hotel.total_rooms}`;
             document.getElementById('kpiHotelCollected').textContent = fmtMoney(d.hotel.total_collected);
+            const occPct = d.hotel.total_rooms > 0 ? Math.min(100, Math.round((d.hotel.occupied_rooms / d.hotel.total_rooms) * 100)) : 0;
+            setW('occBarFill', occPct);
 
             document.getElementById('statAvailRooms').textContent = d.hotel.available_rooms;
             document.getElementById('statOccRooms').textContent = d.hotel.occupied_rooms;
@@ -1468,7 +1801,8 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
       document.getElementById('btnMonthlyReportView').addEventListener('click', showMonthlyView);
       document.getElementById('btnBackToLive').addEventListener('click', () => {
         showLiveView();
-        document.querySelector('.period-btn[data-period="today"]').classList.add('active');
+        const activeBtn = document.querySelector(`.period-btn[data-period="${currentPeriod}"]`) || document.querySelector('.period-btn[data-period="yesterday"]');
+        if (activeBtn) activeBtn.classList.add('active');
       });
       document.getElementById('reportMonthInput').addEventListener('change', loadMonthlyReport);
       document.getElementById('reportScopeSelect').addEventListener('change', applyReportScope);

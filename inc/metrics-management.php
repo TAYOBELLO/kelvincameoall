@@ -28,8 +28,8 @@ function kc_metrics_pwa_endpoints() {
             'scope'            => '/metrics/',
             'display'          => 'standalone',
             'orientation'      => 'any',
-            'theme_color'      => '#09172e',
-            'background_color' => '#f1f5f9',
+            'theme_color'      => '#0284c7',
+            'background_color' => '#f0f9ff',
             'icons'            => array(
                 array(
                     'src'     => $theme_uri . '/assets/icons/metrics-192.png',
@@ -234,7 +234,7 @@ function kc_metrics_ajax_get_summary() {
         wp_send_json_error(array('message' => 'Unauthorized session. Please unlock with Manager PIN.'), 403);
     }
 
-    $period = isset($_REQUEST['period']) ? sanitize_text_field($_REQUEST['period']) : 'today';
+    $period = isset($_REQUEST['period']) ? sanitize_text_field($_REQUEST['period']) : 'yesterday';
     $range  = kc_metrics_get_date_range($period);
     $start  = $range['start'];
     $end    = $range['end'];
@@ -392,6 +392,25 @@ function kc_metrics_ajax_get_summary() {
 
     $grand_revenue = $hotel['total_collected'] + $bar['total_revenue'] + $kitchen['total_revenue'];
 
+    // Live Today snapshot so the Manager can glance at today's pulse while viewing Previous Day
+    $today_range = kc_metrics_get_date_range('today');
+    $today_hotel = 0.0;
+    if (kc_metrics_table_exists($t_bookings)) {
+        $today_hotel = (float) $wpdb->get_var($wpdb->prepare(
+            "SELECT COALESCE(SUM(CASE WHEN booking_status != 'cancelled' THEN amount_paid ELSE 0 END), 0) FROM $t_bookings WHERE created_at >= %s",
+            $today_range['start']
+        ));
+    }
+    $today_bar_sum = kc_metrics_query_pos_summary($t_bar_orders, $today_range['start'], null, 'Drink');
+    $today_kit_sum = kc_metrics_query_pos_summary($t_kitchen_orders, $today_range['start'], null, 'Dish');
+    $today_snapshot = array(
+        'date_label'    => $today_range['label'],
+        'grand_revenue' => $today_hotel + $today_bar_sum['total_revenue'] + $today_kit_sum['total_revenue'],
+        'hotel_revenue' => $today_hotel,
+        'bar_revenue'   => $today_bar_sum['total_revenue'],
+        'kitchen_revenue' => $today_kit_sum['total_revenue'],
+    );
+
     // ------------------------------------------------------------------
     // 4. STOREKEEPER SUMMARY & PRIORITIZED "ITEMS TO BUY" CHECKLIST
     //    Priority Order: 1. Store (Highest) -> 2. Kitchen (High) -> 3. Bar
@@ -538,6 +557,7 @@ function kc_metrics_ajax_get_summary() {
         'period_label'     => $range['label'],
         'generated_at'     => current_time('M j, Y g:i A'),
         'grand_revenue'    => $grand_revenue,
+        'today_snapshot'   => $today_snapshot,
         'hotel'            => $hotel,
         'bar'              => $bar,
         'bar_previous_day' => $bar_previous_day,
