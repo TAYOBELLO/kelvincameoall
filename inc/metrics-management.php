@@ -242,6 +242,9 @@ function kc_metrics_ajax_get_summary() {
     // ------------------------------------------------------------------
     // 1. HOTEL / RECEPTION METRICS
     // ------------------------------------------------------------------
+    if (function_exists('kc_hotel_auto_checkout_expired_bookings')) {
+        kc_hotel_auto_checkout_expired_bookings();
+    }
     $t_bookings = $wpdb->prefix . 'kc_hotel_bookings';
     $t_rooms    = $wpdb->prefix . 'kc_hotel_rooms';
 
@@ -571,6 +574,9 @@ function kc_metrics_ajax_get_monthly_report() {
     // ------------------------------------------------------------------
     // 1. RECEPTION / HOTEL MONTHLY REPORT
     // ------------------------------------------------------------------
+    if (function_exists('kc_hotel_auto_checkout_expired_bookings')) {
+        kc_hotel_auto_checkout_expired_bookings();
+    }
     $t_bookings = $wpdb->prefix . 'kc_hotel_bookings';
     $t_rooms    = $wpdb->prefix . 'kc_hotel_rooms';
 

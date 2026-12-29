@@ -369,6 +369,110 @@ function kc_hotel_reconcile_guest_overrides() {
 }
 
 /**
+ * Automatically check out guests whose check-out date has been reached
+ * and reconcile stale room statuses in wp_kc_hotel_rooms against active bookings
+ * so Reception, Manager Metrics, and Cameo AI always show exact live occupancy.
+ */
+function kc_hotel_auto_checkout_expired_bookings($force = false) {
+    static $ran = false;
+    if ($ran && !$force) {
+        return array('checked_out' => 0, 'rooms_synced' => 0);
+    }
+    $ran = true;
+
+    global $wpdb;
+    $table_bookings = $wpdb->prefix . 'kc_hotel_bookings';
+    $table_rooms    = $wpdb->prefix . 'kc_hotel_rooms';
+
+    if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table_bookings)) !== $table_bookings) {
+        return array('checked_out' => 0, 'rooms_synced' => 0);
+    }
+
+    $today = current_time('Y-m-d');
+    $now   = current_time('mysql');
+
+    // 1. Auto-checkout any checked_in booking whose check-out date has been reached
+    //    (guard check_in < today so a same-day walk-in with check_in == check_out == today is never prematurely evicted)
+    $note_tag = "[Auto-checkout {$today}: checkout date reached]";
+    $checked_out = (int) $wpdb->query($wpdb->prepare(
+        "UPDATE $table_bookings
+         SET booking_status = 'checked_out',
+             notes = CASE
+                 WHEN notes IS NULL OR notes = '' THEN %s
+                 WHEN notes LIKE %s THEN notes
+                 ELSE CONCAT(notes, ' | ', %s)
+             END,
+             updated_at = %s
+         WHERE booking_status = 'checked_in'
+           AND check_out IS NOT NULL
+           AND check_out != '0000-00-00'
+           AND (check_out < %s OR (check_out = %s AND check_in < %s))",
+        $note_tag,
+        '%Auto-checkout%',
+        $note_tag,
+        $now,
+        $today,
+        $today,
+        $today
+    ));
+
+    // 2. Reconcile wp_kc_hotel_rooms so ghost 'occupied' / 'reserved' rooms with no active booking are freed
+    //    (preserves 'cleaning' and 'maintenance' room statuses untouched)
+    $rooms_synced = 0;
+    if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table_rooms)) === $table_rooms) {
+        $freed_occ = (int) $wpdb->query(
+            "UPDATE $table_rooms r
+             LEFT JOIN (
+                 SELECT DISTINCT room_number
+                 FROM $table_bookings
+                 WHERE booking_status = 'checked_in'
+                   AND booking_ref NOT IN ('KC-26-MYRGQ', 'KC-2026-101')
+             ) b ON r.room_number = b.room_number
+             SET r.status = 'available', r.updated_at = '{$now}'
+             WHERE r.status = 'occupied' AND b.room_number IS NULL"
+        );
+
+        $freed_res = (int) $wpdb->query(
+            "UPDATE $table_rooms r
+             LEFT JOIN (
+                 SELECT DISTINCT room_number
+                 FROM $table_bookings
+                 WHERE booking_status IN ('checked_in', 'reserved')
+                   AND booking_ref NOT IN ('KC-26-MYRGQ', 'KC-2026-101')
+             ) b ON r.room_number = b.room_number
+             SET r.status = 'available', r.updated_at = '{$now}'
+             WHERE r.status = 'reserved' AND b.room_number IS NULL"
+        );
+
+        $marked_occ = (int) $wpdb->query(
+            "UPDATE $table_rooms r
+             INNER JOIN (
+                 SELECT DISTINCT room_number
+                 FROM $table_bookings
+                 WHERE booking_status = 'checked_in'
+                   AND booking_ref NOT IN ('KC-26-MYRGQ', 'KC-2026-101')
+             ) b ON r.room_number = b.room_number
+             SET r.status = 'occupied', r.updated_at = '{$now}'
+             WHERE r.status != 'occupied'"
+        );
+
+        $rooms_synced = $freed_occ + $freed_res + $marked_occ;
+    }
+
+    return array('checked_out' => $checked_out, 'rooms_synced' => $rooms_synced);
+}
+
+// Schedule hourly WP-Cron auto-checkout so rooms update even when dashboards are closed
+add_action('init', function () {
+    if (!wp_next_scheduled('kc_hotel_hourly_auto_checkout')) {
+        wp_schedule_event(time(), 'hourly', 'kc_hotel_hourly_auto_checkout');
+    }
+});
+add_action('kc_hotel_hourly_auto_checkout', function () {
+    kc_hotel_auto_checkout_expired_bookings(true);
+});
+
+/**
  * 3. Dashboard Aggregator
  */
 function kc_hotel_get_dashboard_data() {
@@ -377,6 +481,7 @@ function kc_hotel_get_dashboard_data() {
 
     kc_hotel_cleanup_removed_test_bookings();
     kc_hotel_reconcile_guest_overrides();
+    kc_hotel_auto_checkout_expired_bookings();
 
     $today = date('Y-m-d');
     $inventory = kc_hotel_get_room_inventory();
