@@ -440,6 +440,37 @@ $theme_uri = get_template_directory_uri();
       z-index: 99999;
     }
 
+    /* UNIVERSAL RESPONSIVE FIT (PHONES -> TABLETS -> DESKTOP) */
+    html, body { max-width: 100%; overflow-x: clip; }
+    .main-wrap { width: 100%; padding-bottom: 6rem; }
+    .pos-grid > *, .card, .panel, .modal-box { min-width: 0; }
+    .table-wrap { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .modal-box { width: min(96vw, 560px); max-width: 96vw !important; max-height: 92dvh; overflow-y: auto; }
+    @media (max-width: 1120px) {
+      .pos-grid { grid-template-columns: minmax(0, 1fr) 330px; }
+    }
+    @media (max-width: 980px) {
+      .pos-grid { grid-template-columns: 1fr; }
+      .topbar { flex-wrap: wrap; gap: 0.65rem; padding: 0.8rem 1rem; }
+      .tabs-bar, .nav-tabs { overflow-x: auto; -webkit-overflow-scrolling: touch; flex-wrap: nowrap; }
+    }
+    @media (max-width: 768px) {
+      .main-wrap { padding: 0.85rem 0.75rem 6rem; }
+      [style*="grid-template-columns:2fr 1.2fr"] { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+      #menuSearchInput, #editMenuSearch, #rawSearchInput, #ordersSearchInput { max-width: 100% !important; width: 100%; }
+      .signoff-grid { grid-template-columns: 1fr !important; gap: 1rem; }
+    }
+    @media (max-width: 520px) {
+      .menu-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 0.55rem; }
+      .form-grid-2, .manual-form,
+      [style*="grid-template-columns:2fr 1.2fr"],
+      [style*="grid-template-columns:2fr 1fr"],
+      [style*="grid-template-columns:1fr 1fr"] { grid-template-columns: 1fr !important; }
+    }
+    @media (max-width: 360px) {
+      .menu-grid { grid-template-columns: 1fr !important; }
+    }
+
     @page { size: A4; margin: 10mm; }
     @media print {
       body { background: #fff !important; }

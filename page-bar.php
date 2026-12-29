@@ -1237,17 +1237,32 @@ $site_home = home_url('/');
     #posToast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
     #posToast.error { background: #ef4444; }
 
+    /* UNIVERSAL RESPONSIVE FIT (PHONES -> TABLETS -> DESKTOP) */
+    html, body { max-width: 100%; overflow-x: clip; }
+    .pos-catalog-pane, .pos-cart-pane, .pos-modal { min-width: 0; }
+    .ledger-table-wrap, .table-wrap { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .pos-modal { width: min(96vw, 620px); max-width: 96vw; max-height: 92dvh; overflow-y: auto; }
+    .pos-modal.wide { width: min(96vw, 980px); max-width: 96vw; }
+    @media (max-width: 1180px) {
+      .pos-cart-pane { width: 350px; }
+    }
     @media (max-width: 960px) {
-      html, body { height: auto; min-height: 100vh; overflow-x: hidden; overflow-y: auto; }
-      .pos-header { flex-direction: column; align-items: stretch; padding: 0.75rem 1rem; }
-      .pos-top-actions { justify-content: flex-start; }
-      .pos-layout { flex-direction: column; overflow: visible; height: auto; }
-      .pos-catalog-pane { min-height: 55vh; max-height: 65vh; }
+      html, body { height: auto; min-height: 100vh; overflow-x: clip; overflow-y: auto; }
+      .pos-header { flex-direction: column; align-items: stretch; padding: 0.75rem 0.9rem; gap: 0.6rem; }
+      .pos-top-actions { justify-content: flex-start; flex-wrap: wrap; gap: 0.4rem; }
+      .pos-layout { flex-direction: column; overflow: visible; height: auto; padding-bottom: 5.5rem; }
+      .pos-catalog-pane { min-height: 48vh; max-height: none; overflow: visible; }
       .pos-cart-pane { width: 100%; border-left: none; border-top: 2px solid #1e293b; max-height: none; }
     }
     @media (max-width: 640px) {
+      .drinks-grid, .products-grid, .catalog-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 0.6rem; }
       .cart-meta-bar, .restock-action-grid { grid-template-columns: 1fr !important; }
-      .pos-modal { padding: 0; max-width: 100%; }
+      .pos-modal { padding: 0; width: 96vw; max-width: 96vw; }
+      .pos-modal [style*="grid-template-columns: 1fr 1fr"],
+      .pos-modal [style*="grid-template-columns:1fr 1fr"] { grid-template-columns: 1fr !important; }
+    }
+    @media (max-width: 380px) {
+      .drinks-grid, .products-grid, .catalog-grid { grid-template-columns: 1fr !important; }
     }
   </style>
 </head>

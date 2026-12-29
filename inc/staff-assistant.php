@@ -3654,10 +3654,21 @@ function kc_render_staff_assistant($department = 'reception') {
       .kc-ai-send-btn:disabled { opacity: 0.55; cursor: not-allowed; }
 
       @media print { #kcAiStickerRoot { display: none !important; } }
-      @media (max-width: 520px) {
-        #kcAiStickerRoot { right: 12px; bottom: 12px; }
-        .kc-ai-sticker-btn { width: 74px; height: 74px; }
+      @media (max-width: 640px) {
+        #kcAiStickerRoot { right: 10px; bottom: 10px; max-width: calc(100vw - 20px); }
+        .kc-ai-drawer {
+          width: min(370px, calc(100vw - 20px));
+          max-height: min(74dvh, 520px);
+          margin-bottom: 8px;
+          border-radius: 18px;
+        }
+        .kc-ai-sticker-btn { width: 68px; height: 68px; }
         .kc-ai-speech-pill { display: none; }
+      }
+      @media (max-width: 380px) {
+        .kc-ai-sticker-btn { width: 60px; height: 60px; }
+        .kc-ai-header { padding: 10px 12px; }
+        .kc-ai-messages { padding: 10px; }
       }
     </style>
 

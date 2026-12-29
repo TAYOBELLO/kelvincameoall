@@ -338,9 +338,27 @@ $cur_mon  = current_time('Y-m');
     .toast-err { background: var(--red); }
     .toast-ok { background: var(--green); }
 
+    /* UNIVERSAL RESPONSIVE FIT (PHONES -> TABLETS -> DESKTOP) */
+    html, body { max-width: 100%; overflow-x: clip; }
+    .container { width: 100%; padding-bottom: 96px; }
+    .card, .kpi-card, .modal-box { min-width: 0; }
+    .table-wrap { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .modal-box { width: min(96vw, 480px); max-width: 96vw; max-height: 92dvh; overflow-y: auto; }
+    @media (max-width: 820px) {
+      .topbar { flex-wrap: wrap; gap: 10px; padding: 12px 14px; }
+      .tabs, .tab-bar { overflow-x: auto; -webkit-overflow-scrolling: touch; flex-wrap: nowrap; }
+      .tab-btn { flex-shrink: 0; white-space: nowrap; }
+      #stockSearch, #stockCategoryFilter, #stockStatusFilter, #inSearch, #outSearch { max-width: 100% !important; width: 100%; }
+      #storeReportPreview [style*="repeat(5,1fr)"] { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)) !important; }
+    }
     @media (max-width: 640px) {
-      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
-      .kpi-value { font-size: 21px; }
+      .container { padding: 12px 10px 96px; }
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+      .kpi-value { font-size: 20px; }
+      .modal-box [style*="grid-template-columns:1fr 1fr"] { grid-template-columns: 1fr !important; }
+    }
+    @media (max-width: 380px) {
+      .kpi-grid { grid-template-columns: 1fr; }
     }
   </style>
 </head>

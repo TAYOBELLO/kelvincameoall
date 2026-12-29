@@ -1236,19 +1236,39 @@ $reserve_url = home_url('/hospitality/');
       to { transform: translateX(0); opacity: 1; }
     }
 
-    /* RESPONSIVE BREAKPOINTS */
+    /* RESPONSIVE BREAKPOINTS (ALL SCREEN SIZES: 320px PHONES -> TABLETS -> 4K) */
     html, body {
       max-width: 100%;
-      overflow-x: hidden;
+      overflow-x: clip;
+    }
+    .dashboard-container { width: 100%; padding-bottom: 96px !important; }
+    .kpi-card, .room-card, .panel, .tab-container, .sales-card { min-width: 0; }
+    .table-wrap, .table-responsive { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .modal-box { width: min(96vw, 640px); max-width: 96vw !important; max-height: 92dvh; overflow-y: auto; }
+    @media (max-width: 1024px) {
+      .kpi-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
+      .room-grid, .room-rack-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); }
     }
     @media (max-width: 900px) {
-      .top-bar { padding: 12px 16px; flex-direction: column; gap: 12px; align-items: stretch; }
-      .top-actions { justify-content: flex-start; flex-wrap: wrap; }
-      .dashboard-container { padding: 16px 12px 40px; max-width: 100%; overflow-x: hidden; }
+      .top-bar { padding: 12px 14px; flex-direction: column; gap: 10px; align-items: stretch; }
+      .top-actions { justify-content: flex-start; flex-wrap: wrap; gap: 6px; }
+      .dashboard-container { padding: 14px 10px 96px !important; max-width: 100%; overflow-x: clip; }
+      .tab-nav, .tabs-bar { overflow-x: auto; -webkit-overflow-scrolling: touch; flex-wrap: nowrap; padding-bottom: 4px; }
+      .tab-btn { flex-shrink: 0; white-space: nowrap; }
       .form-row { grid-template-columns: 1fr; gap: 0; }
       .sales-analytics-grid { grid-template-columns: 1fr; }
       .folio-signatures { grid-template-columns: 1fr; gap: 20px; }
       .folio-total-box { width: 100%; }
+      #policeSearchInput, #tabSalesStaffFilter { max-width: 100% !important; width: 100% !important; }
+    }
+    @media (max-width: 540px) {
+      .kpi-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
+      .room-grid, .room-rack-grid { grid-template-columns: 1fr !important; }
+      .modal-box { padding: 16px 14px !important; border-radius: 14px; }
+      .modal-box [style*="grid-template-columns"] { grid-template-columns: 1fr !important; }
+    }
+    @media (max-width: 380px) {
+      .kpi-grid { grid-template-columns: 1fr; }
     }
 
     /* STAFF ON DUTY BADGE */

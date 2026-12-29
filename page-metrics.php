@@ -58,6 +58,10 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
     }
 
     * { box-sizing: border-box; }
+    html, body {
+      max-width: 100%;
+      overflow-x: clip;
+    }
     body {
       margin: 0;
       font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -174,8 +178,9 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
     /* LAYOUT */
     .wrap {
       max-width: 1360px;
+      width: 100%;
       margin: 0 auto;
-      padding: 1.35rem 1.25rem 3.5rem;
+      padding: clamp(0.85rem, 2vw, 1.45rem) clamp(0.75rem, 2.2vw, 1.35rem) 6.5rem;
     }
 
     /* HERO SKY BLUE HEADER */
@@ -321,11 +326,12 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
     /* KPI GRID */
     .kpi-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(255px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
       gap: 1.05rem;
       margin-bottom: 1.5rem;
     }
     .kpi-card {
+      min-width: 0;
       background: var(--bg-card);
       border: 1px solid var(--border);
       border-radius: var(--radius);
@@ -479,11 +485,12 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
     /* PANELS */
     .panels-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 295px), 1fr));
       gap: 1.05rem;
       margin-bottom: 1.5rem;
     }
     .panel {
+      min-width: 0;
       background: var(--bg-card);
       border: 1px solid var(--border);
       border-radius: var(--radius);
@@ -546,15 +553,40 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
     /* TABLES */
     .tables-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
       gap: 1.05rem;
     }
-    @media (max-width: 520px) {
-      .tables-grid { grid-template-columns: 1fr; }
-      .topbar { padding: 1.1rem; }
-      .kpi-value { font-size: 1.65rem; }
+    .table-wrap {
+      width: 100%;
+      max-width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
     }
-    .table-wrap { overflow-x: auto; }
+    @media (max-width: 768px) {
+      .topbar { padding: 1.05rem 1.1rem; border-radius: 18px; }
+      .brand-title h1 { font-size: 1.25rem; }
+      .portal-links { width: 100%; }
+      .portal-links .nav-pill { flex: 1 1 auto; text-align: center; padding: 0.45rem 0.65rem; font-size: 0.76rem; }
+      .controls-bar { padding: 0.65rem; }
+      .controls { width: 100%; }
+      .period-btn { padding: 0.46rem 0.76rem; font-size: 0.77rem; }
+      .panel { padding: 1rem; }
+      .kpi-card { padding: 1.05rem; }
+      .kpi-value { font-size: 1.65rem; }
+      #customBuyForm { width: 100%; }
+      #customBuyForm .report-input { flex: 1 1 140px; min-width: 0 !important; width: 100%; }
+      .report-toolbar { padding: 0.75rem; }
+      .report-toolbar-group { width: 100%; }
+      .report-input { max-width: 100%; }
+    }
+    @media (max-width: 480px) {
+      .tables-grid, .panels-grid, .kpi-grid, .report-two-col { grid-template-columns: 1fr; }
+      .brand-emblem-badge { width: 42px; height: 42px; }
+      .brand-title h1 { font-size: 1.12rem; }
+      .stat-row { font-size: 0.81rem; padding: 0.48rem 0.65rem; gap: 0.5rem; }
+      .kpi-value { font-size: 1.5rem; }
+      .pin-box { padding: 1.5rem 1.25rem; }
+    }
     table {
       width: 100%;
       border-collapse: collapse;
