@@ -471,6 +471,13 @@ function kc_staff_ai_apply_undo_record($rec) {
             }
             return "↩️ Undid check-in for **Room {$p['room_number']}** ({$p['guest_name']}).";
 
+        case 'reception_record_past_booking':
+            $t_b = $wpdb->prefix . 'kc_hotel_bookings';
+            if (!empty($p['booking_id'])) {
+                $wpdb->delete($t_b, array('id' => intval($p['booking_id'])));
+            }
+            return "↩️ Removed past DSS booking for **{$p['guest_name']}** ({$p['check_in']} → {$p['check_out']}).";
+
         case 'reception_checkout':
             $t_b = $wpdb->prefix . 'kc_hotel_bookings';
             $t_r = $wpdb->prefix . 'kc_hotel_rooms';
@@ -694,8 +701,8 @@ function kc_staff_ai_split_compound_commands($message) {
         }
     }
 
-    if (count($parts) > 4) {
-        $parts = array_slice($parts, 0, 4);
+    if (count($parts) > 8) {
+        $parts = array_slice($parts, 0, 8);
     }
     return !empty($parts) ? $parts : array($msg);
 }
@@ -834,7 +841,8 @@ function kc_staff_ai_plan_with_gemini($api_key, $department, $message, $is_admin
         . "STORE RULE: Whenever something finishes or runs low in Bar or Kitchen but Store still has it, ALWAYS recommend pulling it from Store! "
         . "Return ONLY valid JSON: {\"action\": string, \"params\": object, \"reply\": string}. "
         . "Actions:\n"
-        . "- reception_checkin: {guest_name, guest_phone, guest_email, room_number, room_type, nights, amount_paid, payment_method, booking_status (checked_in|reserved), notes}\n"
+        . "- reception_checkin: {guest_name, guest_phone, guest_email, guest_address, room_number, room_type, nights, amount_paid, payment_method, booking_status (checked_in|reserved), notes}\n"
+        . "- reception_record_past_booking: {guest_name, guest_phone, guest_address, room_number, check_in (YYYY-MM-DD), check_out (YYYY-MM-DD), nights, amount_paid, payment_method, notes}\n"
         . "- reception_checkout: {room_number, guest_name}\n"
         . "- reception_extend_stay: {room_number, guest_name, extra_nights}\n"
         . "- reception_swap_room: {from_room, to_room}\n"
@@ -900,16 +908,22 @@ function kc_staff_ai_plan_with_gemini($api_key, $department, $message, $is_admin
 // =============================================================================
 
 function kc_staff_ai_extract_amount($text) {
-    if (preg_match('/(?:₦|ngn|naira|paid|pay|payment|price|rate|to|amount|for)\s*₦?\s*([0-9][0-9,]*(?:\.[0-9]+)?)\s*(k)?\b/i', $text, $m)) {
+    // Strip dates, years, and phone numbers so e.g. "22/12/2026" or "0803..." is never mistaken for a Naira amount
+    $clean = preg_replace('/\b\d{4}-\d{1,2}-\d{1,2}\b/', ' ', (string) $text);
+    $clean = preg_replace('/\b\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4}\b/', ' ', $clean);
+    $clean = preg_replace('/(?:\+?234[0-9\s-]{9,12}|0[789][01][0-9\s-]{8,10})/', ' ', $clean);
+    $clean = preg_replace('/\b20[2-3]\d\b/', ' ', $clean);
+
+    if (preg_match('/(?:₦|ngn|naira|paid|pay|payment|price|rate|to|amount|for)\s*₦?\s*([0-9][0-9,]*(?:\.[0-9]+)?)\s*(k)?\b/i', $clean, $m)) {
         $val = floatval(str_replace(',', '', $m[1]));
         if (!empty($m[2])) $val *= 1000;
         return $val;
     }
-    if (preg_match('/\b([0-9]{1,3}(?:,[0-9]{3})+|[0-9]{4,7})\b/', $text, $m)) {
-        return floatval(str_replace(',', '', $m[1]));
-    }
-    if (preg_match('/\b([0-9]{2,3})k\b/i', $text, $m)) {
+    if (preg_match('/\b([0-9]{1,3}(?:\.[0-9]+)?)k\b/i', $clean, $m)) {
         return floatval($m[1]) * 1000;
+    }
+    if (preg_match('/\b([0-9]{1,3}(?:,[0-9]{3})+|[0-9]{4,7})\b/', $clean, $m)) {
+        return floatval(str_replace(',', '', $m[1]));
     }
     return 0.0;
 }
@@ -959,14 +973,143 @@ function kc_staff_ai_extract_nights($text) {
     return 1;
 }
 
-function kc_staff_ai_extract_guest_name($text) {
-    if (preg_match('/\b(?:for|guest(?:\s+name)?|name)\s*:?\s+([A-Za-z][A-Za-z\.\'\-\s]{1,40}?)(?=\s+(?:into|in|room|rm|for|phone|0[789]|paid|pay|cash|pos|transfer|zcash|\d+\s*night|\d{4,})|$)/i', $text, $m)) {
-        $cand = trim($m[1]);
-        if (!preg_match('/^(room|rm|a|the|one|two|three|\d+)$/i', $cand)) return $cand;
+function kc_staff_ai_extract_address($text) {
+    if (preg_match('/\b(?:address|addr|location|staying\s+from|home\s+address)\s*:?\s+([A-Za-z0-9][A-Za-z0-9\.,\'\-\s\/#]{2,70}?)(?=\s+(?:phone|tel|0[789]\d|room|rm|paid|pay|cash|pos|transfer|for\s+dss|for\s+sbi|for\s+police|on\s+\d|from\s+\d|\d+\s*night|\d{4}-\d{2}-\d{2})|$)/i', $text, $m)) {
+        return trim($m[1], " ,.;");
     }
-    if (preg_match('/\b(?:check[\s-]?in|checkin|book|reserve|walk[\s-]?in)\s+([A-Za-z][A-Za-z\.\'\-\s]{1,40}?)(?=\s+(?:into|in|to|room|rm|for|phone|0[789]|paid|pay|cash|pos|transfer|zcash|\d+\s*night|\d{4,})|$)/i', $text, $m)) {
+    return '';
+}
+
+/**
+ * Parse a single date token (ISO, DD/MM/YYYY, "Dec 24", "24 Dec 2026", "yesterday", "3 days ago")
+ * into YYYY-MM-DD. Returns '' if not recognized.
+ */
+function kc_staff_ai_parse_single_date($token, $today_str = null, $prefer_past = true) {
+    $today_str = $today_str ?: current_time('Y-m-d');
+    $today_ts  = strtotime($today_str);
+    $s         = strtolower(trim((string) $token));
+    if ($s === '') return '';
+
+    if ($s === 'today') return $today_str;
+    if ($s === 'yesterday') return date('Y-m-d', strtotime('-1 day', $today_ts));
+    if (preg_match('/^(\d{1,2})\s+days?\s+ago$/i', $s, $m)) {
+        return date('Y-m-d', strtotime('-' . intval($m[1]) . ' day', $today_ts));
+    }
+    if ($s === 'last week') return date('Y-m-d', strtotime('-7 day', $today_ts));
+
+    // ISO YYYY-MM-DD
+    if (preg_match('/^(\d{4})-(\d{1,2})-(\d{1,2})$/', $s, $m)) {
+        $y = intval($m[1]); $mo = intval($m[2]); $d = intval($m[3]);
+        if (checkdate($mo, $d, $y)) return sprintf('%04d-%02d-%02d', $y, $mo, $d);
+    }
+
+    // DD/MM/YYYY or DD-MM-YYYY or DD/MM/YY (Nigerian standard)
+    if (preg_match('/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})$/', $s, $m)) {
+        $d = intval($m[1]); $mo = intval($m[2]); $y = intval($m[3]);
+        if ($y < 100) $y += 2000;
+        if (checkdate($mo, $d, $y)) return sprintf('%04d-%02d-%02d', $y, $mo, $d);
+    }
+
+    // Month-name formats: "Dec 24", "Dec 24 2026", "24 Dec", "24th December 2026"
+    $months = array(
+        'jan' => 1, 'january' => 1, 'feb' => 2, 'february' => 2, 'mar' => 3, 'march' => 3,
+        'apr' => 4, 'april' => 4, 'may' => 5, 'jun' => 6, 'june' => 6,
+        'jul' => 7, 'july' => 7, 'aug' => 8, 'august' => 8, 'sep' => 9, 'sept' => 9, 'september' => 9,
+        'oct' => 10, 'october' => 10, 'nov' => 11, 'november' => 11, 'dec' => 12, 'december' => 12,
+    );
+    $mo_re = implode('|', array_keys($months));
+    $cur_y = intval(date('Y', $today_ts));
+
+    if (preg_match('/^(' . $mo_re . ')\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:[,\s]+(\d{4}))?$/i', $s, $m)) {
+        $mo = $months[strtolower($m[1])];
+        $d  = intval($m[2]);
+        $y  = !empty($m[3]) ? intval($m[3]) : $cur_y;
+        if (checkdate($mo, $d, $y)) {
+            $iso = sprintf('%04d-%02d-%02d', $y, $mo, $d);
+            if ($prefer_past && empty($m[3]) && $iso > $today_str) {
+                $iso = sprintf('%04d-%02d-%02d', $y - 1, $mo, $d);
+            }
+            return $iso;
+        }
+    }
+    if (preg_match('/^(\d{1,2})(?:st|nd|rd|th)?\s+(' . $mo_re . ')\.?(?:[,\s]+(\d{4}))?$/i', $s, $m)) {
+        $d  = intval($m[1]);
+        $mo = $months[strtolower($m[2])];
+        $y  = !empty($m[3]) ? intval($m[3]) : $cur_y;
+        if (checkdate($mo, $d, $y)) {
+            $iso = sprintf('%04d-%02d-%02d', $y, $mo, $d);
+            if ($prefer_past && empty($m[3]) && $iso > $today_str) {
+                $iso = sprintf('%04d-%02d-%02d', $y - 1, $mo, $d);
+            }
+            return $iso;
+        }
+    }
+
+    return '';
+}
+
+/**
+ * Extract check_in, check_out, and nights from a natural command string.
+ * Supports ranges ("Dec 24 to Dec 26", "Dec 24-26", "2026-12-20 to 2026-12-22", "24/12/2026 to 26/12/2026")
+ * and single dates ("on Dec 24", "yesterday", "3 days ago").
+ */
+function kc_staff_ai_extract_date_range($text, $default_nights = 1, $today_str = null) {
+    $today_str = $today_str ?: current_time('Y-m-d');
+    $today_ts  = strtotime($today_str);
+    $mo_re     = 'jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?';
+    $date_pat  = '(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4}|(?:' . $mo_re . ')\.?\s+\d{1,2}(?:st|nd|rd|th)?(?:[,\s]+\d{4})?|\d{1,2}(?:st|nd|rd|th)?\s+(?:' . $mo_re . ')\.?(?:[,\s]+\d{4})?|yesterday|\d{1,2}\s+days?\s+ago|last\s+week)';
+
+    $check_in  = '';
+    $check_out = '';
+
+    // 1. Short same-month range: "Dec 24 - 26" / "Dec 24 to 26" / "24-26 Dec"
+    if (preg_match('/\b(' . $mo_re . ')\.?\s+(\d{1,2})(?:st|nd|rd|th)?\s*(?:-|to|–|until)\s*(\d{1,2})(?:st|nd|rd|th)?(?:[,\s]+(\d{4}))?\b/i', $text, $m)) {
+        $yr        = !empty($m[4]) ? (' ' . $m[4]) : '';
+        $check_in  = kc_staff_ai_parse_single_date($m[1] . ' ' . $m[2] . $yr, $today_str, true);
+        $check_out = kc_staff_ai_parse_single_date($m[1] . ' ' . $m[3] . $yr, $today_str, true);
+    } elseif (preg_match('/\b(\d{1,2})(?:st|nd|rd|th)?\s*(?:-|to|–)\s*(\d{1,2})(?:st|nd|rd|th)?\s+(' . $mo_re . ')\.?(?:[,\s]+(\d{4}))?\b/i', $text, $m)) {
+        $yr        = !empty($m[4]) ? (' ' . $m[4]) : '';
+        $check_in  = kc_staff_ai_parse_single_date($m[1] . ' ' . $m[3] . $yr, $today_str, true);
+        $check_out = kc_staff_ai_parse_single_date($m[2] . ' ' . $m[3] . $yr, $today_str, true);
+    } elseif (preg_match('/\b(' . $date_pat . ')\s*(?:to|until|till|\-|–)\s*(' . $date_pat . ')\b/i', $text, $m)) {
+        $check_in  = kc_staff_ai_parse_single_date($m[1], $today_str, true);
+        $check_out = kc_staff_ai_parse_single_date($m[2], $today_str, true);
+    } elseif (preg_match('/\b(' . $date_pat . ')\b/i', $text, $m)) {
+        $check_in  = kc_staff_ai_parse_single_date($m[1], $today_str, true);
+    }
+
+    if ($check_in === '') {
+        return array('found' => false, 'check_in' => '', 'check_out' => '', 'nights' => max(1, intval($default_nights)));
+    }
+
+    $nights = max(1, intval($default_nights));
+    if ($check_out !== '' && strtotime($check_out) > strtotime($check_in)) {
+        $nights = max(1, intval(round((strtotime($check_out) - strtotime($check_in)) / 86400)));
+    } else {
+        $check_out = date('Y-m-d', strtotime("+{$nights} day", strtotime($check_in)));
+    }
+
+    return array(
+        'found'     => true,
+        'check_in'  => $check_in,
+        'check_out' => $check_out,
+        'nights'    => $nights,
+    );
+}
+
+function kc_staff_ai_extract_guest_name($text) {
+    $stop_lookahead = '(?=\s+(?:into|in|to|room|rm|for|on|from|yesterday|today|last|phone|tel|address|addr|location|0[789]|paid|pay|cash|pos|transfer|zcash|dss|sbi|police|\d+\s*(?:night|day)|\d{4}-\d{2}-\d{2}|\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4}|\d{4,}|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+\d{1,2}\b|\d{1,2}(?:st|nd|rd|th)?\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\b)|$)';
+    if (preg_match('/\b(?:past|previous|prev|backdated?|missed|unrecorded|old|historical)\s+(?:booking|guest|stay|check[\s-]?in|entry|record)\s*(?:for|:)?\s+([A-Za-z][A-Za-z\.\'\-\s]{1,40}?)' . $stop_lookahead . '/i', $text, $m)) {
         $cand = trim($m[1]);
-        if (!preg_match('/^(room|rm|a|the|guest|new|walkin|walk-in|\d+)$/i', $cand)) return $cand;
+        if (!preg_match('/^(room|rm|a|the|guest|new|dss|sbi|police|on|from|\d+)$/i', $cand)) return $cand;
+    }
+    if (preg_match('/\b(?:for|guest(?:\s+name)?|name)\s*:?\s+([A-Za-z][A-Za-z\.\'\-\s]{1,40}?)' . $stop_lookahead . '/i', $text, $m)) {
+        $cand = trim($m[1]);
+        if (!preg_match('/^(room|rm|a|the|one|two|three|dss|sbi|police|report|manifest|\d+)$/i', $cand)) return $cand;
+    }
+    if (preg_match('/\b(?:check[\s-]?in|checkin|book|reserve|walk[\s-]?in|record|log|add)\s+([A-Za-z][A-Za-z\.\'\-\s]{1,40}?)' . $stop_lookahead . '/i', $text, $m)) {
+        $cand = trim($m[1]);
+        if (!preg_match('/^(room|rm|a|the|guest|new|walkin|walk-in|past|previous|prev|backdated?|missed|unrecorded|old|booking|stay|dss|sbi|police|\d+)$/i', $cand)) return $cand;
     }
     return '';
 }
@@ -1125,10 +1268,40 @@ function kc_staff_ai_parse_local($department, $message, $is_admin) {
 
     // ---------------- RECEPTION COMMANDS ----------------
     $is_reception_intent = ($department === 'reception')
-        || preg_match('/\b(check[\s-]?in|check[\s-]?out|room|booking|reservation|guest|folio|occupancy|available room|occupied room|unpaid|balance|transfer alert|cleaning|maintenance)\b/i', $t);
+        || preg_match('/\b(check[\s-]?in|check[\s-]?out|room|booking|reservation|guest|folio|occupancy|available room|occupied room|unpaid|balance|transfer alert|cleaning|maintenance|dss|sbi|police|backdate|past booking|previous booking|previous guest)\b/i', $t);
 
     if ($is_reception_intent) {
         $room_num = kc_staff_ai_extract_room_number($message);
+
+        // Record past / backdated / missed booking for Police / SBI / DSS reports
+        $explicit_past = (bool) preg_match('/\b(past|previous|prev|backdate|backdated|missed|unrecorded|historical|old)\b.*\b(booking|bookings|guest|guests|stay|check[\s-]?in|record|entry)\b/i', $t)
+            || (bool) preg_match('/\b(record|add|log|enter)\s+(?:a\s+)?(?:past|previous|prev|missed|unrecorded|old|backdated)\b/i', $t)
+            || (bool) preg_match('/\b(dss|sbi|police)\b.*\b(booking|guest|stay|record|add|log|entry)\b/i', $t)
+            || (bool) preg_match('/\b(record|add|log|enter)\b.*\bfor\s+(?:dss|sbi|police)\b/i', $t);
+        $date_info = kc_staff_ai_extract_date_range($message, kc_staff_ai_extract_nights($message));
+        $is_past_date_booking = $date_info['found']
+            && $date_info['check_in'] < current_time('Y-m-d')
+            && preg_match('/\b(check[\s-]?in|checkin|book|booking|record|log|add|stay|guest|dss|sbi|police)\b/i', $t)
+            && !preg_match('/\b(check[\s-]?out|checkout|extend|swap|move|summary|report|show|list|find|lookup)\b/i', $t);
+
+        if ($explicit_past || $is_past_date_booking) {
+            $today_str = current_time('Y-m-d');
+            $ci        = $date_info['found'] ? $date_info['check_in'] : date('Y-m-d', strtotime('-1 day', strtotime($today_str)));
+            $nights    = $date_info['found'] ? $date_info['nights'] : kc_staff_ai_extract_nights($message);
+            $co        = $date_info['found'] ? $date_info['check_out'] : date('Y-m-d', strtotime("+{$nights} day", strtotime($ci)));
+            return array('action' => 'reception_record_past_booking', 'params' => array(
+                'guest_name'     => kc_staff_ai_extract_guest_name($message),
+                'guest_phone'    => kc_staff_ai_extract_phone($message),
+                'guest_email'    => kc_staff_ai_extract_email($message),
+                'guest_address'  => kc_staff_ai_extract_address($message),
+                'room_number'    => $room_num,
+                'check_in'       => $ci,
+                'check_out'      => $co,
+                'nights'         => $nights,
+                'amount_paid'    => kc_staff_ai_extract_amount($message),
+                'payment_method' => kc_staff_ai_extract_payment_method($message, 'cash'),
+            ));
+        }
 
         // Verify pending bank transfer ("Verify transfer room 401", "Confirm transfer KC-26-XXXXX")
         if (preg_match('/\b(verify|confirm|approve)\b.*\b(transfer|bank|payment)\b/i', $t)) {
@@ -1238,6 +1411,7 @@ function kc_staff_ai_parse_local($department, $message, $is_admin) {
                 'guest_name'     => kc_staff_ai_extract_guest_name($message),
                 'guest_phone'    => kc_staff_ai_extract_phone($message),
                 'guest_email'    => kc_staff_ai_extract_email($message),
+                'guest_address'  => kc_staff_ai_extract_address($message),
                 'room_number'    => $room_num,
                 'room_type'      => $room_type,
                 'nights'         => kc_staff_ai_extract_nights($message),
@@ -1612,6 +1786,7 @@ function kc_staff_ai_execute_plan($plan, $department, $staff_name, $is_admin) {
             $guest_name     = sanitize_text_field($params['guest_name'] ?? '') ?: 'Walk-in Guest';
             $guest_phone    = sanitize_text_field($params['guest_phone'] ?? '');
             $guest_email    = sanitize_email($params['guest_email'] ?? '');
+            $guest_address  = sanitize_textarea_field($params['guest_address'] ?? '');
             $room_number    = strtoupper(trim(sanitize_text_field($params['room_number'] ?? '')));
             $room_type_in   = sanitize_text_field($params['room_type'] ?? '');
             $nights         = max(1, intval($params['nights'] ?? 1));
@@ -1665,7 +1840,7 @@ function kc_staff_ai_execute_plan($plan, $department, $staff_name, $is_admin) {
 
             $inserted = $wpdb->insert($table_bookings, array(
                 'booking_ref' => $booking_ref, 'guest_name' => $guest_name, 'guest_phone' => $guest_phone,
-                'guest_email' => $guest_email, 'guest_id_number' => '', 'guest_address' => '',
+                'guest_email' => $guest_email, 'guest_id_number' => '', 'guest_address' => $guest_address,
                 'room_number' => $room_number, 'room_type' => $matched_room['type'] ?? 'Standard Room',
                 'branch' => $matched_room['branch'] ?? 'Main Hotel', 'check_in' => $check_in, 'check_out' => $check_out,
                 'nights' => $nights, 'rate_per_night' => $rate_per_night, 'total_amount' => $total_amount,
@@ -1706,6 +1881,112 @@ function kc_staff_ai_execute_plan($plan, $department, $staff_name, $is_admin) {
                 'refresh'    => true,
                 'mood'       => 'success',
                 'badge'      => "Room {$room_number} • {$booking_ref}",
+            );
+
+        // -----------------------------------------------------------------
+        // RECEPTION: RECORD PAST / BACKDATED BOOKING (FOR POLICE / SBI / DSS)
+        // -----------------------------------------------------------------
+        case 'reception_record_past_booking':
+            $table_bookings = $wpdb->prefix . 'kc_hotel_bookings';
+            $guest_name     = sanitize_text_field($params['guest_name'] ?? '');
+            if ($guest_name === '') {
+                return array('reply' => 'Drop the guest name! e.g. `"Record past booking Emeka Obi room 401 Dec 24 to Dec 26"`', 'refresh' => false, 'mood' => 'idle');
+            }
+            $guest_phone    = sanitize_text_field($params['guest_phone'] ?? '');
+            $guest_email    = sanitize_email($params['guest_email'] ?? '');
+            $guest_address  = sanitize_textarea_field($params['guest_address'] ?? '');
+            $room_number    = strtoupper(trim(sanitize_text_field($params['room_number'] ?? '')));
+            $check_in       = sanitize_text_field($params['check_in'] ?? '');
+            if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $check_in)) {
+                $check_in = date('Y-m-d', strtotime('-1 day', strtotime($today)));
+            }
+            $nights    = max(1, intval($params['nights'] ?? 1));
+            $check_out = sanitize_text_field($params['check_out'] ?? '');
+            if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $check_out) || strtotime($check_out) <= strtotime($check_in)) {
+                $check_out = date('Y-m-d', strtotime("+{$nights} day", strtotime($check_in)));
+            } else {
+                $nights = max(1, intval(round((strtotime($check_out) - strtotime($check_in)) / 86400)));
+            }
+
+            $amount_paid    = max(0.0, floatval($params['amount_paid'] ?? 0));
+            $payment_method = sanitize_text_field($params['payment_method'] ?? 'cash');
+
+            // Look up room metadata if provided (NEVER modifies live room status!)
+            $room_type = 'Standard Room';
+            $branch    = (strpos($room_number, 'A-') === 0) ? 'The Annex' : 'Main Hotel';
+            $rate      = 0.0;
+            if ($room_number !== '' && function_exists('kc_hotel_get_room_inventory')) {
+                foreach (kc_hotel_get_room_inventory() as $r) {
+                    if (strcasecmp($r['number'], $room_number) === 0) {
+                        $room_number = $r['number'];
+                        $room_type   = $r['type'] ?? $room_type;
+                        $branch      = $r['branch'] ?? $branch;
+                        $rate        = floatval($r['rate'] ?? 0);
+                        break;
+                    }
+                }
+            }
+            if ($room_number === '') {
+                $room_number = 'Past Stay';
+            }
+
+            // Avoid inflating today's shift or creating fake debts on DSS-only entries
+            $total_amount   = ($amount_paid > 0) ? $amount_paid : 0.0;
+            $rate_per_night = ($amount_paid > 0) ? round($amount_paid / $nights, 2) : $rate;
+            $created_ts     = $check_in . ' 12:00:00';
+            if ($created_ts < '2026-09-27 00:00:00') {
+                $created_ts = '2026-09-27 12:00:00';
+            }
+
+            $booking_ref = 'KC-DSS-' . strtoupper(wp_generate_password(5, false, false));
+            $notes       = sanitize_textarea_field($params['notes'] ?? 'Historical DSS / Past Stay Entry (Logged via Cameo AI)');
+
+            $inserted = $wpdb->insert($table_bookings, array(
+                'booking_ref'       => $booking_ref,
+                'guest_name'        => $guest_name,
+                'guest_phone'       => $guest_phone,
+                'guest_email'       => $guest_email,
+                'guest_id_number'   => '',
+                'guest_address'     => $guest_address,
+                'room_number'       => $room_number,
+                'room_type'         => $room_type,
+                'branch'            => $branch,
+                'check_in'          => $check_in,
+                'check_out'         => $check_out,
+                'nights'            => $nights,
+                'rate_per_night'    => $rate_per_night,
+                'total_amount'      => $total_amount,
+                'amount_paid'       => $amount_paid,
+                'balance_due'       => 0.0,
+                'payment_status'    => 'paid',
+                'payment_method'    => $payment_method,
+                'payment_reference' => 'Cameo AI Past/DSS Entry',
+                'booking_status'    => 'checked_out',
+                'notes'             => $notes,
+                'receptionist_name' => $staff_name ?: 'Front Desk Staff',
+                'created_at'        => $created_ts,
+            ));
+
+            if (!$inserted) {
+                return array('reply' => 'DB hiccup saving past booking — try again!', 'refresh' => false, 'mood' => 'idle');
+            }
+
+            $booking_id = intval($wpdb->insert_id ?? 0);
+            $undo_token = kc_staff_ai_record_undo($department, 'reception_record_past_booking', array(
+                'booking_id' => $booking_id,
+                'guest_name' => $guest_name,
+                'check_in'   => $check_in,
+                'check_out'  => $check_out,
+            ));
+
+            $pay_note  = ($amount_paid > 0) ? (" • ₦" . number_format($amount_paid) . " (" . strtoupper($payment_method) . ")") : '';
+            $addr_note = ($guest_address !== '') ? (" • 📍 {$guest_address}") : '';
+            return array(
+                'reply'      => "📋 Logged past stay for **DSS/SBI**: **{$guest_name}** • Room **{$room_number}** ({$check_in} → {$check_out}, {$nights}n){$pay_note}{$addr_note}\n`{$booking_ref}` • Live room untouched • Ready in **Police / DSS Report**!",
+                'undo_token' => $undo_token,
+                'refresh'    => true,
+                'mood'       => 'success',
+                'badge'      => "DSS Past Stay • {$check_in}",
             );
 
         // -----------------------------------------------------------------
@@ -2937,7 +3218,7 @@ function kc_render_staff_assistant($department = 'reception') {
             array('label' => '🧾 My shift',         'cmd' => 'My shift summary', 'send' => true),
             array('label' => '🔔 Transfers',        'cmd' => 'Show pending transfers', 'send' => true),
             array('label' => '💰 Balances',         'cmd' => 'Show unpaid balances', 'send' => true),
-            array('label' => '🔍 Find guest',       'cmd' => 'Find guest ', 'send' => false),
+            array('label' => '📋 Past DSS',         'cmd' => 'Record past booking [Name] room [No] Dec 24 to Dec 26', 'send' => false),
             array('label' => '🛏️ Check in',         'cmd' => 'Check in [Name] room [No] 1 night [Amt] cash', 'send' => false),
         ),
         'bar' => array(
