@@ -1147,19 +1147,345 @@ $site_home = home_url('/');
       display: none;
     }
 
+    /* A4 Executive Monthly Audit Statement Styles */
+    .kc-audit-sheet {
+      background: #ffffff;
+      color: #0f172a;
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+      font-size: 9.5pt;
+      line-height: 1.45;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .kc-audit-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      padding-bottom: 14px;
+      border-bottom: 2.5px solid #0284c7;
+      margin-bottom: 14px;
+    }
+    .kc-audit-brand-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+    }
+    .kc-audit-emblem {
+      width: 52px;
+      height: 52px;
+      flex-shrink: 0;
+    }
+    .kc-audit-kicker {
+      font-size: 8pt;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #d97706;
+      margin-bottom: 2px;
+    }
+    .kc-audit-title {
+      font-size: 16pt;
+      font-weight: 800;
+      color: #0f172a;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+    }
+    .kc-audit-contact {
+      font-size: 8.2pt;
+      color: #475569;
+      margin-top: 4px;
+      line-height: 1.4;
+    }
+    .kc-audit-badge-box {
+      text-align: right;
+      flex-shrink: 0;
+    }
+    .kc-audit-pill {
+      display: inline-block;
+      background: linear-gradient(135deg, #0284c7, #0ea5e9);
+      color: #ffffff;
+      font-size: 8pt;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 6px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+    .kc-audit-meta-lines {
+      font-size: 8.2pt;
+      color: #475569;
+      margin-top: 5px;
+      line-height: 1.45;
+    }
+    .kc-audit-meta-lines strong { color: #0f172a; }
+    .kc-audit-banner {
+      background: #f0f9ff;
+      border: 1px solid #bae6fd;
+      border-left: 4px solid #f59e0b;
+      border-radius: 0 8px 8px 0;
+      padding: 10px 14px;
+      margin-bottom: 14px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      font-size: 8.5pt;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    .kc-audit-banner-label {
+      display: block;
+      font-size: 7.2pt;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #64748b;
+      font-weight: 700;
+      margin-bottom: 2px;
+    }
+    .kc-audit-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    .kc-audit-kpi {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-top: 3px solid #0284c7;
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+    .kc-audit-kpi.emerald { background: #f0fdf4; border-color: #bbf7d0; border-top-color: #10b981; }
+    .kc-audit-kpi.gold { background: #fffbeb; border-color: #fde68a; border-top-color: #f59e0b; }
+    .kc-audit-kpi.sky { background: #f0f9ff; border-color: #bae6fd; border-top-color: #0ea5e9; }
+    .kc-audit-kpi-lbl {
+      font-size: 7.2pt;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #475569;
+    }
+    .kc-audit-kpi-val {
+      font-size: 13.5pt;
+      font-weight: 800;
+      color: #0f172a;
+      font-family: 'JetBrains Mono', monospace;
+      margin-top: 3px;
+      line-height: 1.2;
+    }
+    .kc-audit-kpi-sub {
+      font-size: 7.5pt;
+      color: #64748b;
+      margin-top: 2px;
+    }
+    .kc-audit-sec {
+      margin-bottom: 14px;
+    }
+    .kc-audit-sec-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 9.5pt;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #0284c7;
+      border-bottom: 1.5px solid #e2e8f0;
+      padding-bottom: 4px;
+      margin-bottom: 8px;
+      break-after: avoid;
+      page-break-after: avoid;
+    }
+    .kc-audit-sec-sub {
+      font-size: 7.8pt;
+      font-weight: 600;
+      color: #64748b;
+      text-transform: none;
+      letter-spacing: 0;
+    }
+    .kc-audit-mix-bar {
+      display: flex;
+      height: 10px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: #e2e8f0;
+      margin-bottom: 9px;
+    }
+    .kc-audit-channels {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 9px;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    .kc-audit-channel-card {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      padding: 8px 10px;
+    }
+    .kc-audit-channel-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 8pt;
+      font-weight: 700;
+      color: #334155;
+    }
+    .kc-audit-ch-tag {
+      font-size: 6.8pt;
+      font-weight: 800;
+      padding: 1.5px 5px;
+      border-radius: 4px;
+      text-transform: uppercase;
+    }
+    .kc-audit-channel-val {
+      font-size: 11pt;
+      font-weight: 800;
+      font-family: 'JetBrains Mono', monospace;
+      margin-top: 3px;
+    }
+    .kc-audit-channel-meta {
+      font-size: 7.3pt;
+      color: #64748b;
+      margin-top: 2px;
+    }
+    .kc-audit-two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 14px;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    .kc-audit-box {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+    .kc-audit-box h4 {
+      font-size: 8.5pt;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #0284c7;
+      margin-bottom: 7px;
+      padding-bottom: 4px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    .kc-audit-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 8.2pt;
+    }
+    .kc-audit-table thead {
+      display: table-header-group;
+    }
+    .kc-audit-table tfoot {
+      display: table-row-group;
+    }
+    .kc-audit-table thead th {
+      background: #0284c7;
+      color: #ffffff;
+      font-weight: 700;
+      padding: 6px 7px;
+      border: 1px solid #0284c7;
+      font-size: 7.6pt;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .kc-audit-table tbody td {
+      padding: 5px 7px;
+      border: 1px solid #cbd5e1;
+      color: #1e293b;
+      vertical-align: middle;
+    }
+    .kc-audit-table tbody tr:nth-child(even) td {
+      background: #f8fafc;
+    }
+    .kc-audit-table tbody tr {
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    .kc-audit-table tfoot td {
+      background: #e0f2fe;
+      color: #0c4a6e;
+      font-weight: 800;
+      padding: 6.5px 7px;
+      border: 1px solid #7dd3fc;
+    }
+    .kc-audit-signoff {
+      border-top: 1.5px solid #cbd5e1;
+      padding-top: 14px;
+      margin-top: 18px;
+      display: grid;
+      grid-template-columns: 1fr 1fr 120px;
+      gap: 20px;
+      align-items: end;
+      font-size: 8.5pt;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    .kc-audit-seal {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid #d97706;
+      background: #fffbeb;
+      border-radius: 50%;
+      width: 76px;
+      height: 76px;
+      color: #b45309;
+      font-weight: 800;
+      font-size: 7.2pt;
+      line-height: 1.2;
+      text-align: center;
+    }
+
+    @page {
+      size: A4 portrait;
+      margin: 12mm 12mm 14mm 12mm;
+      @bottom-left {
+        content: "Kelvin Cameo Resort & Lounge (RC 1513032) • Official Bar Monthly Financial & Stock Audit";
+        font-family: 'Plus Jakarta Sans', Arial, sans-serif;
+        font-size: 7.5pt;
+        color: #64748b;
+      }
+      @bottom-right {
+        content: "Page " counter(page) " of " counter(pages);
+        font-family: 'Plus Jakarta Sans', Arial, sans-serif;
+        font-size: 7.5pt;
+        color: #64748b;
+      }
+    }
+
     @media print {
-      body * { visibility: hidden; }
-      
+      html, body {
+        height: auto !important;
+        min-height: 0 !important;
+        overflow: visible !important;
+        background: #ffffff !important;
+        color: #0f172a !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+
+      /* Always hide Cameo AI widget, toasts & overlays in print/PDF */
+      #kc-cameo-ai-root, .kc-ai-root, .kc-ai-launcher, #posToast {
+        display: none !important;
+      }
+
       /* Mode 1: Thermal Receipt */
-      body.printing-receipt #thermalReceiptArea,
-      body.printing-receipt #thermalReceiptArea * {
-        visibility: visible;
+      body.printing-receipt > *:not(#thermalReceiptArea) {
+        display: none !important;
       }
       body.printing-receipt #thermalReceiptArea {
         display: block !important;
-        position: absolute;
-        left: 0;
-        top: 0;
+        position: static !important;
         width: 80mm;
         margin: 0;
         padding: 4mm;
@@ -1170,34 +1496,31 @@ $site_home = home_url('/');
         background: #fff !important;
       }
 
-      /* Mode 2: Full Monthly A4 Report */
-      body.printing-monthly #printableMonthlyArea,
-      body.printing-monthly #printableMonthlyArea * {
-        visibility: visible;
+      /* Mode 2: Full Monthly A4 Executive PDF Report */
+      body.printing-monthly > *:not(#printableMonthlyArea) {
+        display: none !important;
       }
       body.printing-monthly #printableMonthlyArea {
         display: block !important;
-        position: absolute;
-        left: 0;
-        top: 0;
-        width: 100%;
-        margin: 0;
-        padding: 15mm;
-        font-family: 'Plus Jakarta Sans', sans-serif;
-        color: #000 !important;
-        background: #fff !important;
+        position: static !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: none !important;
+        box-shadow: none !important;
+        border-radius: 0 !important;
+        background: #ffffff !important;
+        color: #0f172a !important;
       }
 
       /* Mode 3: Thermal Shift Handover Slip */
-      body.printing-shift #thermalShiftSlipArea,
-      body.printing-shift #thermalShiftSlipArea * {
-        visibility: visible;
+      body.printing-shift > *:not(#thermalShiftSlipArea) {
+        display: none !important;
       }
       body.printing-shift #thermalShiftSlipArea {
         display: block !important;
-        position: absolute;
-        left: 0;
-        top: 0;
+        position: static !important;
         width: 80mm;
         margin: 0;
         padding: 4mm;
@@ -1206,9 +1529,6 @@ $site_home = home_url('/');
         line-height: 1.35;
         color: #000 !important;
         background: #fff !important;
-      }
-      @page {
-        margin: 10mm;
       }
     }
 
@@ -1542,31 +1862,27 @@ $site_home = home_url('/');
       <div class="modal-body">
         
         <!-- Controls: Select Month & Year -->
+        <?php
+          $cur_bar_month = (int) current_time('n');
+          $cur_bar_year  = (int) current_time('Y');
+          $bar_month_names = array(1=>'January',2=>'February',3=>'March',4=>'April',5=>'May',6=>'June',7=>'July',8=>'August',9=>'September',10=>'October',11=>'November',12=>'December');
+        ?>
         <div style="display:flex; gap:1rem; align-items:center; background:#1e293b; padding:1rem; border-radius:12px; margin-bottom:1.5rem; flex-wrap:wrap;">
           <div>
             <label style="font-size:0.75rem; color:#94a3b8; display:block; margin-bottom:0.25rem;">Select Audit Month</label>
             <select id="monthlySelectMonth" class="cart-meta-select" style="padding:0.5rem 1rem;">
-              <option value="1">January</option>
-              <option value="2">February</option>
-              <option value="3">March</option>
-              <option value="4">April</option>
-              <option value="5">May</option>
-              <option value="6">June</option>
-              <option value="7">July</option>
-              <option value="8">August</option>
-              <option value="9">September</option>
-              <option value="10" selected>October</option>
-              <option value="11">November</option>
-              <option value="12">December</option>
+              <?php foreach ($bar_month_names as $m_num => $m_lbl): ?>
+                <option value="<?php echo $m_num; ?>" <?php selected($cur_bar_month, $m_num); ?>><?php echo esc_html($m_lbl); ?></option>
+              <?php endforeach; ?>
             </select>
           </div>
 
           <div>
             <label style="font-size:0.75rem; color:#94a3b8; display:block; margin-bottom:0.25rem;">Select Year</label>
             <select id="monthlySelectYear" class="cart-meta-select" style="padding:0.5rem 1rem;">
-              <option value="2026" selected>2026</option>
-              <option value="2027">2027</option>
-              <option value="2025">2025</option>
+              <?php for ($y = $cur_bar_year + 1; $y >= 2025; $y--): ?>
+                <option value="<?php echo $y; ?>" <?php selected($cur_bar_year, $y); ?>><?php echo $y; ?></option>
+              <?php endfor; ?>
             </select>
           </div>
 
@@ -1576,7 +1892,7 @@ $site_home = home_url('/');
 
           <div style="margin-left:auto; text-align:right;">
             <span style="font-size:0.75rem; color:#94a3b8;">Audited Period:</span>
-            <div style="font-size:1.1rem; font-weight:800; color:#d4af37;" id="monthlyPeriodTitle">October 2026</div>
+            <div style="font-size:1.1rem; font-weight:800; color:#d4af37;" id="monthlyPeriodTitle"><?php echo esc_html(current_time('F Y')); ?></div>
           </div>
         </div>
 
@@ -1651,11 +1967,20 @@ $site_home = home_url('/');
 
       </div>
 
-      <div class="modal-foot">
-        <button type="button" class="btn-checkout" onclick="printMonthlyReport()" style="padding:0.6rem 1.25rem;">
-          <span>🖨️ Print Monthly Report (A4 / PDF)</span>
-        </button>
-        <button type="button" class="nav-btn" onclick="closeModal('monthlyReportModal')">Close</button>
+      <div class="modal-foot" style="justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem;">
+        <label style="display:inline-flex; align-items:center; gap:0.45rem; font-size:0.82rem; color:#94a3b8; cursor:pointer;">
+          <input type="checkbox" id="monthlyPdfHideZero" style="width:16px; height:16px; accent-color:#0ea5e9; cursor:pointer;">
+          <span>Hide zero-sale items in PDF printout (compact report)</span>
+        </label>
+        <div style="display:flex; align-items:center; gap:0.65rem; flex-wrap:wrap;">
+          <button type="button" class="nav-btn accent" onclick="printMonthlyReport(true)" style="padding:0.65rem 1.2rem;">
+            <span>📄 Save as PDF (A4)</span>
+          </button>
+          <button type="button" class="btn-checkout" onclick="printMonthlyReport(false)" style="padding:0.65rem 1.25rem; flex:0 0 auto;">
+            <span>🖨️ Print A4 Statement</span>
+          </button>
+          <button type="button" class="nav-btn" onclick="closeModal('monthlyReportModal')">Close</button>
+        </div>
       </div>
     </div>
   </div>
@@ -2116,208 +2441,255 @@ $site_home = home_url('/');
   </div>
 
   <!-- ==============================================================
-       PRINT AREA 2: OFFICIAL A4 MONTHLY AUDIT REPORT & STATEMENT
+       PRINT AREA 2: OFFICIAL A4 MONTHLY AUDIT REPORT & STATEMENT (PDF-READY)
        ============================================================== -->
-  <div id="printableMonthlyArea" class="statement-sheet" style="background:#ffffff; color:#0f172a; border-radius:8px; padding:32px 36px; box-shadow:0 4px 20px rgba(0,0,0,0.08); border:1px solid #e2e8f0; font-family:'Plus Jakarta Sans', Arial, sans-serif;">
-    
-    <!-- STATEMENT HEADER -->
-    <div style="display:flex; justify-content:space-between; align-items:flex-start; border-bottom:2px solid #0f172a; padding-bottom:16px; margin-bottom:18px;">
-      <div>
-        <div style="font-size:20px; font-weight:900; color:#040914; letter-spacing:-0.5px; text-transform:uppercase;">
-          Kelvin Cameo Resort &amp; Lounge
-        </div>
-        <div style="font-size:12px; font-weight:700; color:#b89327; margin-top:2px;">
-          VIP SPORTS BAR &amp; BEVERAGE DESK &bull; OFFICIAL FINANCIAL &amp; SHIFT AUDIT STATEMENT
-        </div>
-        <div style="font-size:11px; color:#475569; margin-top:4px; line-height:1.4;">
-          CAC Corporate Incorporation RC: <strong>1513032</strong> &bull; Suleja–Abuja Expressway Corridor, Niger State<br>
-          Official Bar Desk &bull; Web: kelvincameo.com/bar/ &bull; Hotline: +234 805 555 8197
+  <div id="printableMonthlyArea" class="kc-audit-sheet">
+
+    <!-- STATEMENT LETTERHEAD (SKY BLUE + SOLAR GOLD + INLINE KC EMBLEM) -->
+    <div class="kc-audit-header">
+      <div class="kc-audit-brand-row">
+        <svg class="kc-audit-emblem" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Kelvin Cameo Monogram">
+          <defs>
+            <linearGradient id="barAuditSkyGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#0284c7" />
+              <stop offset="55%" stop-color="#0ea5e9" />
+              <stop offset="100%" stop-color="#38bdf8" />
+            </linearGradient>
+            <linearGradient id="barAuditGoldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#fbbf24" />
+              <stop offset="100%" stop-color="#f59e0b" />
+            </linearGradient>
+          </defs>
+          <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#barAuditSkyGrad)" />
+          <ellipse cx="32" cy="32" rx="25" ry="12" transform="rotate(-24 32 32)" fill="none" stroke="url(#barAuditGoldGrad)" stroke-width="2.4" />
+          <circle cx="51" cy="21" r="2.6" fill="#fde68a" />
+          <text x="32" y="39" text-anchor="middle" font-family="Plus Jakarta Sans, Arial, sans-serif" font-size="22" font-weight="800" fill="#ffffff" letter-spacing="0.5">KC</text>
+        </svg>
+        <div>
+          <div class="kc-audit-kicker">VIP Sports Bar &amp; Lounge &bull; Official Monthly Financial &amp; Stock Audit</div>
+          <div class="kc-audit-title">Kelvin Cameo Resort Hotel &amp; Suites</div>
+          <div class="kc-audit-contact">
+            CAC Registration: <strong>RC 1513032</strong> &bull; Opp. Suleiman Barau Technical College, Kwamba, Suleja, Niger State<br>
+            Bar &amp; Lounge Desk &bull; Web: kelvincameo.com/bar/ &bull; Hotline: +234 805 555 8197
+          </div>
         </div>
       </div>
-      <div style="text-align:right;">
-        <div style="display:inline-block; background:#040914; color:#d4af37; font-size:11px; font-weight:800; padding:4px 10px; border-radius:4px; letter-spacing:0.5px;">
-          OFFICIAL AUDIT STATEMENT
-        </div>
-        <div style="font-size:11px; font-weight:700; color:#0f172a; margin-top:6px;">
-          Ref: <span id="printAuditRefCode">KC-BAR-STMT-20261103</span>
-        </div>
-        <div style="font-size:11px; color:#64748b; margin-top:2px;">
-          Printed: <span id="printAuditGeneratedDate">--</span>
-        </div>
-        <div style="font-size:11px; color:#64748b; margin-top:2px;">
-          Staff on Shift: <strong id="printAuditStaffName" style="color:#0f172a;">Bar Attendant</strong>
-        </div>
-        <div style="font-size:10.5px; color:#0b4ea2; font-weight:700; margin-top:1px;" id="printAuditShiftRosterDisplay">
-          Monthly Cumulative Roster
+      <div class="kc-audit-badge-box">
+        <div class="kc-audit-pill">Monthly Bar Statement</div>
+        <div class="kc-audit-meta-lines">
+          <div>Ref: <strong id="printAuditRefCode">KC-BAR-STMT</strong></div>
+          <div>Generated: <span id="printAuditGeneratedDate">--</span></div>
+          <div>Prepared By: <strong id="printAuditStaffName">Bar Attendant</strong></div>
         </div>
       </div>
     </div>
 
     <!-- PERIOD, TIMELINE & SHIFT METADATA BANNER -->
-    <div style="background:#f1f5f9; border-left:4px solid #d4af37; padding:10px 14px; margin-bottom:20px; display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:10px; font-size:11.5px;">
+    <div class="kc-audit-banner">
       <div>
-        <span style="color:#64748b; display:block; font-size:10px; text-transform:uppercase; font-weight:700;">Statement Timeline</span>
-        <strong id="printAuditPeriodLabel" style="font-weight:800; color:#0f172a;">October 2026</strong>
+        <span class="kc-audit-banner-label">Statement Period</span>
+        <strong id="printAuditPeriodLabel" style="font-size:10pt; color:#0f172a;">--</strong>
       </div>
       <div>
-        <span style="color:#64748b; display:block; font-size:10px; text-transform:uppercase; font-weight:700;">Date Window Covered</span>
-        <strong id="printAuditDateWindowText" style="font-weight:800; color:#0f172a;">01 Oct 2026 – 31 Oct 2026</strong>
+        <span class="kc-audit-banner-label">Date Window Covered</span>
+        <strong id="printAuditDateWindowText" style="color:#0f172a;">--</strong>
       </div>
       <div>
-        <span style="color:#64748b; display:block; font-size:10px; text-transform:uppercase; font-weight:700;">Staff on Shift Roster</span>
-        <strong id="printAuditBannerStaffRoster" style="font-weight:800; color:#0b4ea2;">Bar Team</strong>
+        <span class="kc-audit-banner-label">Staff on Shift Roster</span>
+        <strong id="printAuditBannerStaffRoster" style="color:#0284c7;">Bar Team</strong>
       </div>
       <div>
-        <span style="color:#64748b; display:block; font-size:10px; text-transform:uppercase; font-weight:700;">Total Orders &amp; Bottles Sold</span>
-        <strong id="printAuditTotalOrdersText" style="font-weight:800; color:#059669;">0 Orders &bull; 0 Bottles &bull; VERIFIED</strong>
+        <span class="kc-audit-banner-label">Audit Volume &amp; Status</span>
+        <strong id="printAuditTotalOrdersText" style="color:#059669;">0 Orders &bull; 0 Units</strong>
       </div>
     </div>
 
-    <!-- FINANCIAL REVENUE KPI SUMMARY -->
-    <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:12px; margin-bottom:22px;">
-      <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; padding:12px 14px;">
-        <div style="font-size:10px; font-weight:700; color:#64748b; text-transform:uppercase;">Total Billed (Gross)</div>
-        <div style="font-size:18px; font-weight:900; color:#040914; margin-top:4px;" id="printAuditTotalRev">₦0.00</div>
-        <div style="font-size:10px; color:#94a3b8; margin-top:2px;">Gross Beverage Turnover</div>
+    <!-- EXECUTIVE FINANCIAL KPI SUMMARY -->
+    <div class="kc-audit-kpi-grid">
+      <div class="kc-audit-kpi sky">
+        <div class="kc-audit-kpi-lbl">Gross Bar Turnover</div>
+        <div class="kc-audit-kpi-val" style="color:#0284c7;" id="printAuditTotalRev">₦0</div>
+        <div class="kc-audit-kpi-sub">Total Billed Beverage &amp; Games</div>
       </div>
 
-      <div style="background:#f0fdf4; border:1.5px solid #86efac; border-radius:6px; padding:12px 14px;">
-        <div style="font-size:10px; font-weight:700; color:#166534; text-transform:uppercase;">Total Inflow Collected</div>
-        <div style="font-size:18px; font-weight:900; color:#15803d; margin-top:4px;" id="printAuditCollectedRev">₦0.00</div>
-        <div style="font-size:10px; color:#166534; margin-top:2px;">Settled POS / Cash / Transfer</div>
+      <div class="kc-audit-kpi emerald">
+        <div class="kc-audit-kpi-lbl">Settled Inflow Collected</div>
+        <div class="kc-audit-kpi-val" style="color:#059669;" id="printAuditCollectedRev">₦0</div>
+        <div class="kc-audit-kpi-sub">POS Card + Cash + Bank Transfer</div>
       </div>
 
-      <div style="background:#eff6ff; border:1.5px solid #93c5fd; border-radius:6px; padding:12px 14px;">
-        <div style="font-size:10px; font-weight:700; color:#1e40af; text-transform:uppercase;">Room Charges / Credit</div>
-        <div style="font-size:18px; font-weight:900; color:#1d4ed8; margin-top:4px;" id="printAuditRoomChargeRev">₦0.00</div>
-        <div style="font-size:10px; color:#1e40af; margin-top:2px;">Guest Room Folio Transfer</div>
+      <div class="kc-audit-kpi">
+        <div class="kc-audit-kpi-lbl">Room Charges / Credit</div>
+        <div class="kc-audit-kpi-val" style="color:#334155;" id="printAuditRoomChargeRev">₦0</div>
+        <div class="kc-audit-kpi-sub">Posted to Guest Room Folios</div>
       </div>
 
-      <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; padding:12px 14px;">
-        <div style="font-size:10px; font-weight:700; color:#64748b; text-transform:uppercase;">Beverage Sales Index</div>
-        <div style="font-size:16px; font-weight:900; color:#040914; margin-top:4px;" id="printAuditBottlesIndex">0 Bottles / Cans</div>
-        <div style="font-size:10px; color:#64748b; margin-top:2px;" id="printAuditAvgOrder">Avg: ₦0.00 / order</div>
+      <div class="kc-audit-kpi gold">
+        <div class="kc-audit-kpi-lbl">Units Sold &amp; Avg Ticket</div>
+        <div class="kc-audit-kpi-val" style="color:#b45309;" id="printAuditBottlesIndex">0 Units</div>
+        <div class="kc-audit-kpi-sub" id="printAuditAvgOrder">Avg: ₦0 / order</div>
+      </div>
+    </div>
+
+    <!-- PAYMENT CHANNEL INFLOW BREAKDOWN + VISUAL MIX BAR -->
+    <div class="kc-audit-sec" style="break-inside:avoid; page-break-inside:avoid;">
+      <div class="kc-audit-sec-head">
+        <span>1. Revenue Inflow by Payment Channel</span>
+        <span class="kc-audit-sec-sub" id="printAuditMixSummary">Channel Distribution</span>
+      </div>
+      <div class="kc-audit-mix-bar" id="printAuditMixBar">
+        <div id="printMixPos" style="background:#0ea5e9; width:0%;"></div>
+        <div id="printMixCash" style="background:#f59e0b; width:0%;"></div>
+        <div id="printMixTransfer" style="background:#8b5cf6; width:0%;"></div>
+        <div id="printMixRoom" style="background:#64748b; width:0%;"></div>
+      </div>
+      <div id="printAuditPaymentChannelsGrid" class="kc-audit-channels">
+        <div class="kc-audit-channel-card">
+          <div class="kc-audit-channel-top">
+            <span>POS Terminal</span>
+            <span class="kc-audit-ch-tag" style="background:#e0f2fe; color:#0369a1;" id="printAuditPosPct">0%</span>
+          </div>
+          <div class="kc-audit-channel-val" style="color:#0284c7;" id="printAuditPosRev">₦0</div>
+          <div class="kc-audit-channel-meta">Card Terminal Settlement</div>
+        </div>
+
+        <div class="kc-audit-channel-card">
+          <div class="kc-audit-channel-top">
+            <span>Cash at Counter</span>
+            <span class="kc-audit-ch-tag" style="background:#fef3c7; color:#b45309;" id="printAuditCashPct">0%</span>
+          </div>
+          <div class="kc-audit-channel-val" style="color:#b45309;" id="printAuditCashRev">₦0</div>
+          <div class="kc-audit-channel-meta">Physical Cash Vault Drawer</div>
+        </div>
+
+        <div class="kc-audit-channel-card">
+          <div class="kc-audit-channel-top">
+            <span>Bank Transfer</span>
+            <span class="kc-audit-ch-tag" style="background:#f3e8ff; color:#7e22ce;" id="printAuditTransferPct">0%</span>
+          </div>
+          <div class="kc-audit-channel-val" style="color:#7e22ce;" id="printAuditTransferRev">₦0</div>
+          <div class="kc-audit-channel-meta">Zenith Bank (1311320179)</div>
+        </div>
+
+        <div class="kc-audit-channel-card">
+          <div class="kc-audit-channel-top">
+            <span>Room Charge</span>
+            <span class="kc-audit-ch-tag" style="background:#f1f5f9; color:#475569;" id="printAuditRoomPct">0%</span>
+          </div>
+          <div class="kc-audit-channel-val" style="color:#475569;" id="printAuditRoomRev">₦0</div>
+          <div class="kc-audit-channel-meta">Settled at Reception Checkout</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CATEGORY PERFORMANCE & TOP 5 BESTSELLERS -->
+    <div class="kc-audit-two-col">
+      <div class="kc-audit-box">
+        <h4>2. Sales Performance by Category</h4>
+        <table class="kc-audit-table">
+          <thead>
+            <tr>
+              <th style="text-align:left;">Category</th>
+              <th style="text-align:center;">Units Sold</th>
+              <th style="text-align:right;">Revenue (₦)</th>
+            </tr>
+          </thead>
+          <tbody id="printAuditCategoryBody"></tbody>
+        </table>
+      </div>
+
+      <div class="kc-audit-box">
+        <h4>3. Top 5 Revenue-Generating Items</h4>
+        <table class="kc-audit-table">
+          <thead>
+            <tr>
+              <th style="width:26px; text-align:center;">#</th>
+              <th style="text-align:left;">Item Name</th>
+              <th style="text-align:center;">Sold</th>
+              <th style="text-align:right;">Revenue (₦)</th>
+            </tr>
+          </thead>
+          <tbody id="printAuditTop5Body"></tbody>
+        </table>
       </div>
     </div>
 
     <!-- STAFF ON SHIFT & BAR ATTENDANT BREAKDOWN -->
-    <div style="margin-bottom:22px;" id="printAuditStaffSection">
-      <div style="font-size:12px; font-weight:800; text-transform:uppercase; color:#040914; margin-bottom:8px; border-bottom:1px solid #e2e8f0; padding-bottom:4px; display:flex; justify-content:space-between; align-items:center;">
-        <span>Staff on Shift &amp; Bar Attendant Duty Breakdown</span>
-        <span style="font-size:10.5px; color:#475569; font-weight:600;" id="printAuditShiftCountLabel">Bar Roster Shifts</span>
+    <div class="kc-audit-sec" id="printAuditStaffSection">
+      <div class="kc-audit-sec-head">
+        <span>4. Staff on Shift &amp; Bar Attendant Duty Breakdown</span>
+        <span class="kc-audit-sec-sub" id="printAuditShiftCountLabel">Bar Roster Accountability</span>
       </div>
-      <table style="width:100%; border-collapse:collapse; font-size:10.5px;">
+      <table class="kc-audit-table">
         <thead>
-          <tr style="background:#f1f5f9; border-bottom:1.5px solid #cbd5e1; text-align:left;">
-            <th style="padding:6px 8px;">Staff on Shift</th>
-            <th style="padding:6px 8px; text-align:center;">Shifts</th>
-            <th style="padding:6px 8px; text-align:center;">Orders</th>
-            <th style="padding:6px 8px; text-align:center;">Bottles Sold</th>
-            <th style="padding:6px 8px; text-align:right;">Cash (₦)</th>
-            <th style="padding:6px 8px; text-align:right;">POS (₦)</th>
-            <th style="padding:6px 8px; text-align:right;">Transfer (₦)</th>
-            <th style="padding:6px 8px; text-align:right;">Total Collected (₦)</th>
+          <tr>
+            <th style="text-align:left;">Staff on Shift</th>
+            <th style="text-align:center;">Shifts</th>
+            <th style="text-align:center;">Orders</th>
+            <th style="text-align:center;">Units Sold</th>
+            <th style="text-align:right;">Cash (₦)</th>
+            <th style="text-align:right;">POS (₦)</th>
+            <th style="text-align:right;">Transfer (₦)</th>
+            <th style="text-align:right;">Total Collected (₦)</th>
           </tr>
         </thead>
-        <tbody id="printAuditStaffTableBody">
-          <!-- Populated dynamically -->
-        </tbody>
+        <tbody id="printAuditStaffTableBody"></tbody>
       </table>
     </div>
 
-    <!-- PAYMENT CHANNEL INFLOW BREAKDOWN -->
-    <div style="margin-bottom:22px;">
-      <div style="font-size:12px; font-weight:800; text-transform:uppercase; color:#040914; margin-bottom:8px; border-bottom:1px solid #e2e8f0; padding-bottom:4px;">
-        Revenue Inflow Breakdown by Payment Channel
-      </div>
-      <div id="printAuditPaymentChannelsGrid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:10px; font-size:11.5px;">
-        <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:10px;">
-          <div style="display:flex; justify-content:space-between; align-items:center;">
-            <strong>💳 POS Terminal (Card)</strong>
-            <span style="background:#38bdf8; color:#040914; font-size:9px; font-weight:800; padding:2px 6px; border-radius:3px;">CARD</span>
-          </div>
-          <div style="font-size:15px; font-weight:800; color:#0284c7; margin-top:4px;" id="printAuditPosRev">₦0.00</div>
-          <div style="font-size:10px; color:#64748b; margin-top:2px;">Direct Terminal Settlement</div>
-        </div>
-
-        <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:10px;">
-          <div style="display:flex; justify-content:space-between; align-items:center;">
-            <strong>💵 Cash at Counter</strong>
-            <span style="background:#f59e0b; color:#040914; font-size:9px; font-weight:800; padding:2px 6px; border-radius:3px;">CASH</span>
-          </div>
-          <div style="font-size:15px; font-weight:800; color:#b45309; margin-top:4px;" id="printAuditCashRev">₦0.00</div>
-          <div style="font-size:10px; color:#64748b; margin-top:2px;">Physical Vault Cash Drawer</div>
-        </div>
-
-        <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:10px;">
-          <div style="display:flex; justify-content:space-between; align-items:center;">
-            <strong>🏦 Direct Bank Transfer</strong>
-            <span style="background:#a855f7; color:#fff; font-size:9px; font-weight:800; padding:2px 6px; border-radius:3px;">TRANSFER</span>
-          </div>
-          <div style="font-size:15px; font-weight:800; color:#7e22ce; margin-top:4px;" id="printAuditTransferRev">₦0.00</div>
-          <div style="font-size:10px; color:#64748b; margin-top:2px;">Zenith Bank (1311320179)</div>
-        </div>
-
-        <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:10px;">
-          <div style="display:flex; justify-content:space-between; align-items:center;">
-            <strong>🛎️ Room Charge / Post to Room</strong>
-            <span style="background:#64748b; color:#fff; font-size:9px; font-weight:800; padding:2px 6px; border-radius:3px;">ROOM</span>
-          </div>
-          <div style="font-size:15px; font-weight:800; color:#475569; margin-top:4px;" id="printAuditRoomRev">₦0.00</div>
-          <div style="font-size:10px; color:#64748b; margin-top:2px;">Settled at Reception Checkout</div>
-        </div>
-      </div>
-    </div>
-
     <!-- ITEMIZED STOCK MOVEMENT & VALUE REALIZED TABLE -->
-    <div style="margin-bottom:24px;">
-      <div style="font-size:12px; font-weight:800; text-transform:uppercase; color:#040914; margin-bottom:8px; border-bottom:1px solid #e2e8f0; padding-bottom:4px;">
-        Itemized Beverage Stock Movement &amp; Revenue Realized
+    <div class="kc-audit-sec">
+      <div class="kc-audit-sec-head">
+        <span>5. Itemized Beverage &amp; Lounge Stock Movement Ledger</span>
+        <span class="kc-audit-sec-sub" id="printAuditItemsScopeNote">Full Active Inventory Reconciliation</span>
       </div>
-      <table style="width:100%; border-collapse:collapse; font-size:10.5px;">
+      <table class="kc-audit-table">
         <thead>
-          <tr style="background:#f1f5f9; border-bottom:1.5px solid #cbd5e1; text-align:left;">
-            <th style="padding:5px 6px; text-align:center;">#</th>
-            <th style="padding:5px 6px;">Product Name</th>
-            <th style="padding:5px 6px; text-align:center;">Category</th>
-            <th style="padding:5px 6px; text-align:right;">Unit Price (₦)</th>
-            <th style="padding:5px 6px; text-align:center;">Opening</th>
-            <th style="padding:5px 6px; text-align:center;">New Stock</th>
-            <th style="padding:5px 6px; text-align:center; font-weight:bold;">Sold Qty</th>
-            <th style="padding:5px 6px; text-align:center;">Breakage</th>
-            <th style="padding:5px 6px; text-align:center; font-weight:bold;">Closing Stock</th>
-            <th style="padding:5px 6px; text-align:right; font-weight:bold;">Month Revenue (₦)</th>
+          <tr>
+            <th style="width:28px; text-align:center;">#</th>
+            <th style="text-align:left;">Product Name</th>
+            <th style="text-align:center;">Category</th>
+            <th style="text-align:right;">Price (₦)</th>
+            <th style="text-align:center;">O/S</th>
+            <th style="text-align:center;">New</th>
+            <th style="text-align:center;">Sold</th>
+            <th style="text-align:center;">Break</th>
+            <th style="text-align:center;">Closing</th>
+            <th style="text-align:right;">Revenue (₦)</th>
           </tr>
         </thead>
         <tbody id="printAuditTableBody"></tbody>
         <tfoot>
-          <tr style="font-weight:bold; background:#f1f5f9; border-top:1.5px solid #cbd5e1;">
-            <td colspan="6" style="text-align:right; padding:6px;">TOTAL BEVERAGE MOVEMENT &amp; TURNOVER:</td>
-            <td id="printAuditTotalSold" style="text-align:center; padding:6px; color:#10b981; font-weight:800;">0</td>
-            <td colspan="2">-</td>
-            <td id="printAuditGrandTotal" style="text-align:right; padding:6px; color:#040914; font-weight:900; font-family:'JetBrains Mono';">₦0</td>
+          <tr>
+            <td colspan="6" style="text-align:right;">TOTAL MONTHLY MOVEMENT &amp; REALIZED TURNOVER:</td>
+            <td id="printAuditTotalSold" style="text-align:center; color:#059669;">0</td>
+            <td id="printAuditTotalBreakage" style="text-align:center; color:#dc2626;">0</td>
+            <td id="printAuditTotalClosing" style="text-align:center; color:#b45309;">0</td>
+            <td id="printAuditGrandTotal" style="text-align:right; font-family:'JetBrains Mono', monospace; color:#0284c7;">₦0</td>
           </tr>
         </tfoot>
       </table>
     </div>
 
-    <!-- OFFICIAL SIGNATURES & AUDIT CERTIFICATION (MATCHING RECEPTION) -->
-    <div style="border-top:1.5px solid #cbd5e1; padding-top:18px; margin-top:24px; display:grid; grid-template-columns:1fr 1fr 1fr; gap:20px; font-size:11px;">
+    <!-- OFFICIAL SIGNATURES & AUDIT CERTIFICATION -->
+    <div class="kc-audit-signoff">
       <div>
-        <div style="color:#64748b; margin-bottom:28px;">Prepared by Staff on Shift:</div>
-        <div style="border-bottom:1px solid #000; padding-bottom:2px; font-weight:800;" id="printAuditSignStaffName">Staff On Duty</div>
-        <div style="color:#64748b; font-size:10px; margin-top:2px;" id="printAuditSignShiftRole">Bar Operations &amp; Inventory</div>
+        <div style="color:#64748b; margin-bottom:26px;">Prepared by Bar Staff / Supervisor:</div>
+        <div style="border-bottom:1px solid #0f172a; padding-bottom:2px; font-weight:800; color:#0f172a;" id="printAuditSignStaffName">Bar Attendant</div>
+        <div style="color:#64748b; font-size:7.6pt; margin-top:2px;">Bar Operations &amp; Stock Control</div>
       </div>
       <div>
-        <div style="color:#64748b; margin-bottom:28px;">Verified by Internal Auditor / Accountant:</div>
-        <div style="border-bottom:1px solid #000; padding-bottom:2px; font-weight:800;" id="printAuditSignSupervisorName">Internal Auditor / Accountant</div>
-        <div style="color:#64748b; font-size:10px; margin-top:2px;">Finance &amp; Stock Reconciliation</div>
+        <div style="color:#64748b; margin-bottom:26px;">Verified by Internal Auditor / Management:</div>
+        <div style="border-bottom:1px solid #0f172a; padding-bottom:2px; font-weight:800; color:#0f172a;" id="printAuditSignSupervisorName">Accountant / General Manager</div>
+        <div style="color:#64748b; font-size:7.6pt; margin-top:2px;">Finance &amp; Revenue Reconciliation</div>
       </div>
       <div style="text-align:center;">
-        <div style="display:inline-block; border:2px solid #b89327; border-radius:50%; width:70px; height:70px; padding-top:12px; color:#b89327; font-weight:800; font-size:9px; line-height:1.2;">
-          KELVIN CAMEO<br>RESORT<br>RC 1513032
+        <div class="kc-audit-seal">
+          <span>KELVIN CAMEO</span>
+          <span>RESORT BAR</span>
+          <span>RC 1513032</span>
         </div>
-        <div style="color:#64748b; font-size:10px; margin-top:4px;">Official Property Seal</div>
+        <div style="color:#64748b; font-size:7.3pt; margin-top:3px;">Official Seal</div>
       </div>
     </div>
 
@@ -3058,45 +3430,41 @@ $site_home = home_url('/');
       document.getElementById('monthlyTotalRevTable').textContent = `₦${formatNaira(totalRev)}`;
     }
 
-    function printMonthlyReport() {
-      if (!monthlyReportData) return;
+    function printMonthlyReport(isPdfSave = false) {
+      if (!monthlyReportData) {
+        showToast('Please load a monthly report first.', true);
+        return;
+      }
 
       const data = monthlyReportData;
-      const refCode = `KC-BAR-STMT-${data.year || 2026}${String(data.month || 10).padStart(2, '0')}-${Math.floor(1000 + Math.random() * 9000)}`;
-      
-      const elRefCode = document.getElementById('printAuditRefCode');
-      if (elRefCode) elRefCode.textContent = refCode;
+      const nowYear = data.year || new Date().getFullYear();
+      const nowMonth = String(data.month || (new Date().getMonth() + 1)).padStart(2, '0');
+      const refCode = `KC-BAR-STMT-${nowYear}${nowMonth}-${Math.floor(1000 + Math.random() * 9000)}`;
+      const activeStaff = (typeof currentStaff !== 'undefined' && currentStaff) ? currentStaff : 'Bar Staff';
 
-      const elGenDate = document.getElementById('printAuditGeneratedDate');
-      if (elGenDate) elGenDate.textContent = data.generated_at || new Date().toLocaleString('en-GB');
+      const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
 
-      const elPeriodLabel = document.getElementById('printAuditPeriodLabel');
-      if (elPeriodLabel) elPeriodLabel.textContent = data.month_name || 'Current Month';
-
-      const elDateWindow = document.getElementById('printAuditDateWindowText');
-      if (elDateWindow) elDateWindow.textContent = `${data.start_date || '01'} – ${data.end_date || 'End of Month'}`;
+      setText('printAuditRefCode', refCode);
+      setText('printAuditGeneratedDate', data.generated_at || new Date().toLocaleString('en-GB'));
+      setText('printAuditPeriodLabel', data.month_name || 'Current Month');
+      setText('printAuditDateWindowText', `${data.start_date || '01'} – ${data.end_date || 'End of Month'}`);
 
       // Staff names on duty
       let staffNamesList = [];
       if (data.staff_summary && data.staff_summary.length > 0) {
         staffNamesList = data.staff_summary.map(s => s.staff_name).filter(Boolean);
       }
-      if (currentStaffName && !staffNamesList.includes(currentStaffName)) {
-        staffNamesList.unshift(currentStaffName);
+      if (activeStaff && !staffNamesList.includes(activeStaff)) {
+        staffNamesList.unshift(activeStaff);
       }
-      const staffRosterString = staffNamesList.length > 0 ? staffNamesList.join(', ') : (currentStaffName || 'Bar Team On Duty');
+      const staffRosterString = staffNamesList.length > 0 ? staffNamesList.join(', ') : 'Bar Team On Duty';
 
-      const elStaffName = document.getElementById('printAuditStaffName');
-      if (elStaffName) elStaffName.textContent = currentStaffName || staffNamesList[0] || 'Bar Attendant';
+      setText('printAuditStaffName', activeStaff);
+      setText('printAuditBannerStaffRoster', staffRosterString);
+      setText('printAuditSignStaffName', activeStaff);
 
-      const elBannerStaff = document.getElementById('printAuditBannerStaffRoster');
-      if (elBannerStaff) elBannerStaff.textContent = staffRosterString;
-
-      const elSignStaff = document.getElementById('printAuditSignStaffName');
-      if (elSignStaff) elSignStaff.textContent = currentStaffName || staffNamesList[0] || 'Bar Attendant';
-
-      const totalOrders = data.summary?.total_orders || 0;
-      const totalBottles = data.summary?.total_bottles_sold || 0;
+      const totalOrders = Number(data.summary?.total_orders || 0);
+      const totalBottles = Number(data.summary?.total_bottles_sold || 0);
       const totalRev = Number(data.summary?.total_revenue || 0);
       const posRev = Number(data.summary?.pos_revenue || 0);
       const cashRev = Number(data.summary?.cash_revenue || 0);
@@ -3104,115 +3472,196 @@ $site_home = home_url('/');
       const roomRev = Number(data.summary?.room_revenue || 0);
       const collectedRev = posRev + cashRev + transferRev;
 
-      const elOrdersText = document.getElementById('printAuditTotalOrdersText');
-      if (elOrdersText) elOrdersText.textContent = `${totalOrders} Orders • ${formatNaira(totalBottles)} Bottles Sold • VERIFIED`;
+      setText('printAuditTotalOrdersText', `${formatNaira(totalOrders)} Orders • ${formatNaira(totalBottles)} Units • VERIFIED`);
 
-      // Financial KPI Summary Cards
-      const elTotalRev = document.getElementById('printAuditTotalRev');
-      if (elTotalRev) elTotalRev.textContent = `₦${formatNaira(totalRev)}`;
+      // Executive Financial KPI Cards
+      setText('printAuditTotalRev', `₦${formatNaira(totalRev)}`);
+      setText('printAuditCollectedRev', `₦${formatNaira(collectedRev)}`);
+      setText('printAuditRoomChargeRev', `₦${formatNaira(roomRev)}`);
+      setText('printAuditBottlesIndex', `${formatNaira(totalBottles)} Units`);
+      const avgOrder = totalOrders > 0 ? Math.round(totalRev / totalOrders) : 0;
+      setText('printAuditAvgOrder', `Avg: ₦${formatNaira(avgOrder)} / order`);
 
-      const elCollectedRev = document.getElementById('printAuditCollectedRev');
-      if (elCollectedRev) elCollectedRev.textContent = `₦${formatNaira(collectedRev)}`;
+      // Payment Channels + Mix Bar
+      const pctOf = (val) => totalRev > 0 ? Math.round((val / totalRev) * 100) : 0;
+      const posPct = pctOf(posRev);
+      const cashPct = pctOf(cashRev);
+      const transferPct = pctOf(transferRev);
+      const roomPct = pctOf(roomRev);
 
-      const elRoomRev = document.getElementById('printAuditRoomChargeRev');
-      if (elRoomRev) elRoomRev.textContent = `₦${formatNaira(roomRev)}`;
+      setText('printAuditPosRev', `₦${formatNaira(posRev)}`);
+      setText('printAuditCashRev', `₦${formatNaira(cashRev)}`);
+      setText('printAuditTransferRev', `₦${formatNaira(transferRev)}`);
+      setText('printAuditRoomRev', `₦${formatNaira(roomRev)}`);
 
-      const elBottlesIndex = document.getElementById('printAuditBottlesIndex');
-      if (elBottlesIndex) elBottlesIndex.textContent = `${formatNaira(totalBottles)} Bottles / Cans`;
+      setText('printAuditPosPct', `${posPct}%`);
+      setText('printAuditCashPct', `${cashPct}%`);
+      setText('printAuditTransferPct', `${transferPct}%`);
+      setText('printAuditRoomPct', `${roomPct}%`);
 
-      const elAvgOrder = document.getElementById('printAuditAvgOrder');
-      if (elAvgOrder) {
-        const avg = totalOrders > 0 ? Math.round(totalRev / totalOrders) : 0;
-        elAvgOrder.textContent = `Avg: ₦${formatNaira(avg)} / order`;
+      const setW = (id, pct) => { const el = document.getElementById(id); if (el) el.style.width = `${pct}%`; };
+      setW('printMixPos', posPct);
+      setW('printMixCash', cashPct);
+      setW('printMixTransfer', transferPct);
+      setW('printMixRoom', roomPct);
+      setText('printAuditMixSummary', totalRev > 0 ? `POS ${posPct}% • Cash ${cashPct}% • Transfer ${transferPct}% • Room ${roomPct}%` : 'No settled transactions in period');
+
+      // Category Performance Table
+      const catBody = document.getElementById('printAuditCategoryBody');
+      if (catBody) {
+        const catMap = [
+          { key: 'wine',   label: 'Wine & Spirits' },
+          { key: 'beer',   label: 'Beer & Bitters' },
+          { key: 'drinks', label: 'Soft Drinks & Refreshments' },
+          { key: 'games',  label: 'Games & Lounge (Shisha/Snooker/TT)' },
+        ];
+        const catQty = data.category_qty || {};
+        const catRev = data.category_rev || {};
+        catBody.innerHTML = catMap.map(c => {
+          const q = Number(catQty[c.key] || 0);
+          const r = Number(catRev[c.key] || 0);
+          return `
+            <tr>
+              <td style="font-weight:700;">${c.label}</td>
+              <td style="text-align:center; font-weight:700; color:#059669;">${formatNaira(q)}</td>
+              <td style="text-align:right; font-weight:800; font-family:'JetBrains Mono', monospace;">₦${formatNaira(r)}</td>
+            </tr>
+          `;
+        }).join('');
       }
 
-      // Payment Channel Cards
-      const elPos = document.getElementById('printAuditPosRev');
-      if (elPos) elPos.textContent = `₦${formatNaira(posRev)}`;
-
-      const elCash = document.getElementById('printAuditCashRev');
-      if (elCash) elCash.textContent = `₦${formatNaira(cashRev)}`;
-
-      const elTrans = document.getElementById('printAuditTransferRev');
-      if (elTrans) elTrans.textContent = `₦${formatNaira(transferRev)}`;
-
-      const elRoomCh = document.getElementById('printAuditRoomRev');
-      if (elRoomCh) elRoomCh.textContent = `₦${formatNaira(roomRev)}`;
-
-      // Render Staff on Shift Table
-      const staffTbody = document.getElementById('printAuditStaffTableBody');
-      if (staffTbody) {
-        staffTbody.innerHTML = '';
-        if (data.staff_summary && data.staff_summary.length > 0) {
-          data.staff_summary.forEach((st, idx) => {
-            const tr = document.createElement('tr');
-            tr.style.borderBottom = '1px solid #e2e8f0';
-            tr.innerHTML = `
-              <td style="padding:6px 8px; font-weight:700;">👤 ${escapeHtml(st.staff_name)}</td>
-              <td style="padding:6px 8px; text-align:center;">${st.shifts_count || 1}</td>
-              <td style="padding:6px 8px; text-align:center;">${st.total_orders || 0}</td>
-              <td style="padding:6px 8px; text-align:center; font-weight:700; color:#059669;">${formatNaira(st.total_bottles || 0)}</td>
-              <td style="padding:6px 8px; text-align:right;">₦${formatNaira(st.cash_revenue || 0)}</td>
-              <td style="padding:6px 8px; text-align:right;">₦${formatNaira(st.pos_revenue || 0)}</td>
-              <td style="padding:6px 8px; text-align:right;">₦${formatNaira(st.transfer_revenue || 0)}</td>
-              <td style="padding:6px 8px; text-align:right; font-weight:800; color:#15803d;">₦${formatNaira(st.total_revenue || 0)}</td>
-            `;
-            staffTbody.appendChild(tr);
-          });
+      // Top 5 Bestsellers Table
+      const top5Body = document.getElementById('printAuditTop5Body');
+      if (top5Body) {
+        const topList = (data.top_5 || []).filter(item => Number(item.revenue || 0) > 0 || Number(item.sold_qty || 0) > 0);
+        if (topList.length > 0) {
+          top5Body.innerHTML = topList.map((item, i) => `
+            <tr>
+              <td style="text-align:center; font-weight:800; color:#d97706;">#${i + 1}</td>
+              <td style="font-weight:700;">${escapeHtml(item.name)}</td>
+              <td style="text-align:center; font-weight:700; color:#059669;">${formatNaira(item.sold_qty || 0)}</td>
+              <td style="text-align:right; font-weight:800; font-family:'JetBrains Mono', monospace;">₦${formatNaira(item.revenue || 0)}</td>
+            </tr>
+          `).join('');
         } else {
-          const tr = document.createElement('tr');
-          tr.innerHTML = `
-            <td style="padding:6px 8px; font-weight:700;">👤 ${escapeHtml(currentStaffName || 'Bar Attendant')}</td>
-            <td style="padding:6px 8px; text-align:center;">1</td>
-            <td style="padding:6px 8px; text-align:center;">${totalOrders}</td>
-            <td style="padding:6px 8px; text-align:center; font-weight:700; color:#059669;">${formatNaira(totalBottles)}</td>
-            <td style="padding:6px 8px; text-align:right;">₦${formatNaira(cashRev)}</td>
-            <td style="padding:6px 8px; text-align:right;">₦${formatNaira(posRev)}</td>
-            <td style="padding:6px 8px; text-align:right;">₦${formatNaira(transferRev)}</td>
-            <td style="padding:6px 8px; text-align:right; font-weight:800; color:#15803d;">₦${formatNaira(totalRev)}</td>
-          `;
-          staffTbody.appendChild(tr);
+          top5Body.innerHTML = `<tr><td colspan="4" style="text-align:center; color:#64748b; padding:10px;">No beverage sales recorded for this period yet.</td></tr>`;
         }
       }
 
-      // Render Itemized Stock Table
+      // Staff on Shift Table
+      const staffTbody = document.getElementById('printAuditStaffTableBody');
+      if (staffTbody) {
+        staffTbody.innerHTML = '';
+        const staffRows = (data.staff_summary && data.staff_summary.length > 0)
+          ? data.staff_summary
+          : [{
+              staff_name: activeStaff,
+              shifts_count: 1,
+              total_orders: totalOrders,
+              total_bottles: totalBottles,
+              cash_revenue: cashRev,
+              pos_revenue: posRev,
+              transfer_revenue: transferRev,
+              total_revenue: totalRev,
+            }];
+
+        setText('printAuditShiftCountLabel', `${staffRows.length} Active Attendant${staffRows.length === 1 ? '' : 's'}`);
+        staffRows.forEach(st => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td style="font-weight:700;">${escapeHtml(st.staff_name || activeStaff)}</td>
+            <td style="text-align:center;">${st.shifts_count || 1}</td>
+            <td style="text-align:center;">${formatNaira(st.total_orders || 0)}</td>
+            <td style="text-align:center; font-weight:700; color:#059669;">${formatNaira(st.total_bottles || 0)}</td>
+            <td style="text-align:right; font-family:'JetBrains Mono', monospace;">₦${formatNaira(st.cash_revenue || 0)}</td>
+            <td style="text-align:right; font-family:'JetBrains Mono', monospace;">₦${formatNaira(st.pos_revenue || 0)}</td>
+            <td style="text-align:right; font-family:'JetBrains Mono', monospace;">₦${formatNaira(st.transfer_revenue || 0)}</td>
+            <td style="text-align:right; font-weight:800; color:#059669; font-family:'JetBrains Mono', monospace;">₦${formatNaira(st.total_revenue || 0)}</td>
+          `;
+          staffTbody.appendChild(tr);
+        });
+      }
+
+      // Itemized Stock Movement Table
+      const hideZero = !!(document.getElementById('monthlyPdfHideZero') && document.getElementById('monthlyPdfHideZero').checked);
+      const rawItems = data.items || [];
+      const itemsToPrint = hideZero
+        ? rawItems.filter(it => Number(it.sold_qty || 0) > 0 || Number(it.new_stock || 0) > 0 || Number(it.breakage || 0) > 0)
+        : rawItems;
+
+      setText(
+        'printAuditItemsScopeNote',
+        hideZero
+          ? `Compact View: ${itemsToPrint.length} Active Movement Items (of ${rawItems.length} total)`
+          : `Full Inventory Audit: ${itemsToPrint.length} Active Bar & Lounge Items`
+      );
+
       const printTbody = document.getElementById('printAuditTableBody');
       if (printTbody) {
         printTbody.innerHTML = '';
         let calcSold = 0;
+        let calcBreak = 0;
+        let calcClosing = 0;
         let calcRev = 0;
 
-        (data.items || []).forEach((it, idx) => {
-          calcSold += it.sold_qty;
-          calcRev  += it.revenue;
+        if (itemsToPrint.length === 0) {
+          printTbody.innerHTML = `<tr><td colspan="10" style="text-align:center; color:#64748b; padding:12px;">No stock movement recorded for the selected period.</td></tr>`;
+        } else {
+          itemsToPrint.forEach((it, idx) => {
+            const sold = Number(it.sold_qty || 0);
+            const brk  = Number(it.breakage || 0);
+            const cls  = Number(it.closing_stock || 0);
+            const rev  = Number(it.revenue || 0);
+            calcSold += sold;
+            calcBreak += brk;
+            calcClosing += cls;
+            calcRev += rev;
 
-          const tr = document.createElement('tr');
-          tr.style.borderBottom = '1px solid #e2e8f0';
-          tr.innerHTML = `
-            <td style="text-align:center; padding:5px 6px;">${idx + 1}</td>
-            <td style="padding:5px 6px; font-weight:600;">${escapeHtml(it.name)}</td>
-            <td style="text-align:center; padding:5px 6px; text-transform:capitalize; color:#64748b;">${it.category}</td>
-            <td style="text-align:right; padding:5px 6px; font-family:'JetBrains Mono';">₦${formatNaira(it.price)}</td>
-            <td style="text-align:center; padding:5px 6px;">${it.opening_stock}</td>
-            <td style="text-align:center; padding:5px 6px;">${it.new_stock}</td>
-            <td style="text-align:center; padding:5px 6px; font-weight:bold; color:#10b981;">${it.sold_qty}</td>
-            <td style="text-align:center; padding:5px 6px; color:#ef4444;">${it.breakage}</td>
-            <td style="text-align:center; padding:5px 6px; font-weight:bold; color:#b45309;">${it.closing_stock}</td>
-            <td style="text-align:right; padding:5px 6px; font-weight:bold; font-family:'JetBrains Mono';">${it.revenue > 0 ? '₦' + formatNaira(it.revenue) : '-'}</td>
-          `;
-          printTbody.appendChild(tr);
-        });
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+              <td style="text-align:center; color:#64748b;">${idx + 1}</td>
+              <td style="font-weight:700; color:#0f172a;">${escapeHtml(it.name)}</td>
+              <td style="text-align:center; text-transform:capitalize; color:#475569;">${escapeHtml(it.category)}</td>
+              <td style="text-align:right; font-family:'JetBrains Mono', monospace;">₦${formatNaira(it.price)}</td>
+              <td style="text-align:center;">${it.opening_stock}</td>
+              <td style="text-align:center;">${it.new_stock}</td>
+              <td style="text-align:center; font-weight:800; color:${sold > 0 ? '#059669' : '#94a3b8'};">${sold}</td>
+              <td style="text-align:center; color:${brk > 0 ? '#dc2626' : '#94a3b8'}; font-weight:${brk > 0 ? '700' : '400'};">${brk}</td>
+              <td style="text-align:center; font-weight:700; color:#b45309;">${cls}</td>
+              <td style="text-align:right; font-weight:800; font-family:'JetBrains Mono', monospace; color:${rev > 0 ? '#0f172a' : '#94a3b8'};">${rev > 0 ? '₦' + formatNaira(rev) : '—'}</td>
+            `;
+            printTbody.appendChild(tr);
+          });
+        }
 
-        const elTotalSold = document.getElementById('printAuditTotalSold');
-        if (elTotalSold) elTotalSold.textContent = formatNaira(calcSold);
-
-        const elGrandTotal = document.getElementById('printAuditGrandTotal');
-        if (elGrandTotal) elGrandTotal.textContent = `₦${formatNaira(calcRev)}`;
+        setText('printAuditTotalSold', formatNaira(calcSold));
+        setText('printAuditTotalBreakage', formatNaira(calcBreak));
+        setText('printAuditTotalClosing', formatNaira(calcClosing));
+        setText('printAuditGrandTotal', `₦${formatNaira(calcRev)}`);
       }
 
-      document.body.className = 'printing-monthly';
-      window.print();
-      setTimeout(() => { document.body.className = ''; }, 1000);
+      // Set clean PDF filename via document.title so "Save as PDF" defaults to a descriptive name
+      const prevTitle = document.title;
+      const safeMonthSlug = String(data.month_name || `${nowYear}-${nowMonth}`).replace(/[^a-zA-Z0-9]+/g, '-');
+      document.title = `Kelvin-Cameo-Bar-Monthly-Report-${safeMonthSlug}`;
+
+      if (isPdfSave) {
+        showToast('Choose "Save as PDF" as the destination in the print dialog.');
+      }
+
+      document.body.classList.add('printing-monthly');
+
+      const cleanupPrint = () => {
+        document.body.classList.remove('printing-monthly');
+        document.title = prevTitle;
+        window.removeEventListener('afterprint', cleanupPrint);
+      };
+      window.addEventListener('afterprint', cleanupPrint);
+
+      setTimeout(() => {
+        window.print();
+        setTimeout(cleanupPrint, 1500);
+      }, 120);
     }
 
     // -------------------------------------------------------------

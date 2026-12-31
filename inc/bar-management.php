@@ -1271,12 +1271,19 @@ function kc_bar_ajax_get_monthly_report() {
     }
 
     $report_items = array();
-    $cat_totals = array('wine' => 0, 'beer' => 0, 'drinks' => 0);
-    $cat_rev    = array('wine' => 0, 'beer' => 0, 'drinks' => 0);
+    $cat_totals = array('wine' => 0, 'beer' => 0, 'drinks' => 0, 'games' => 0);
+    $cat_rev    = array('wine' => 0, 'beer' => 0, 'drinks' => 0, 'games' => 0);
+    $is_current_month = ((int) current_time('Y') === $year && (int) current_time('m') === $month);
 
     foreach ($products as $p) {
         $pid = (int) $p['id'];
-        $sold_month = $sold_per_product[$pid] ?? (int) $p['total_sold'];
+        if (array_key_exists($pid, $sold_per_product)) {
+            $sold_month = (int) $sold_per_product[$pid];
+        } elseif ($is_current_month && empty($orders)) {
+            $sold_month = (int) $p['total_sold'];
+        } else {
+            $sold_month = 0;
+        }
         $price = (float) $p['price'];
         $revenue = $sold_month * $price;
 

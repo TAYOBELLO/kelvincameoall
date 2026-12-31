@@ -863,9 +863,13 @@ $is_wp_admin = is_user_logged_in() && current_user_can('manage_options');
       margin: 10mm;
     }
     @media print {
-      body { background: #ffffff !important; }
+      html, body {
+        background: #ffffff !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
       .wrap { max-width: 100%; padding: 0; }
-      .no-print, #metricsPinOverlay, .topbar, .controls-bar { display: none !important; }
+      .no-print, #metricsPinOverlay, .topbar, .controls-bar, #kc-cameo-ai-root, .kc-ai-root, .kc-ai-launcher { display: none !important; }
       .report-paper {
         border: none !important;
         box-shadow: none !important;
